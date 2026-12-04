@@ -1,3 +1,12 @@
+set ansi_nulls on;
+set quoted_identifier on;
+set ansi_padding on;
+set ansi_warnings on;
+set arithabort on;
+set concat_null_yields_null on;
+set numeric_roundabort off;
+go
+
 use [BD-2026-KR];
 go
 

@@ -1,3 +1,12 @@
+set ansi_nulls on;
+set quoted_identifier on;
+set ansi_padding on;
+set ansi_warnings on;
+set arithabort on;
+set concat_null_yields_null on;
+set numeric_roundabort off;
+go
+
 use [BD-2026-KR];
 go
 
@@ -248,3 +257,14 @@ select N'ДВИЖЕНИЕ_СКЛАДА' as [Таблица], count(*) as [Кол
 select [Статус], count(*) as [Количество] from dbo.[ЗАКАЗ_НАРЯД] group by [Статус];
 if object_id(N'dbo.[V_ЗАДОЛЖЕННОСТЬ]', N'V') is not null
     exec sp_executesql N'select * from dbo.[V_ЗАДОЛЖЕННОСТЬ];';
+
+go
+
+update dbo.[ЗАКАЗ_НАРЯД]
+set [Плановая_дата_закрытия] = dateadd(
+    day,
+    1 + [ID_заказ_наряда] % 5,
+    [Дата_оформления]
+)
+where [Плановая_дата_закрытия] is null;
+go

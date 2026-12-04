@@ -1,0 +1,20 @@
+services:
+  database:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: sto-database
+    restart: unless-stopped
+
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD}
+
+    ports:
+      - "127.0.0.1:1434:1433"
+
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+      - ./database:/scripts:ro
+
+volumes:
+  sqlserver-data:
