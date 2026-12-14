@@ -51,8 +51,8 @@ export function Session({ children }) {
       if (!me.ok) throw new Error()
       setUser(await me.json())
     } catch {
-      setMessage(created ? 'Клиент зарегистрирован. Войдите с новым логином и паролем.'
-        : 'Сервер не подтвердил операцию. Проверьте подключение.')
+      setMessage(created ? 'Регистрация завершена. Автоматический вход не удался.'
+        : 'Нет подтверждения от сервера.')
     } finally {
       setBusy(false)
     }
@@ -78,10 +78,6 @@ export function Session({ children }) {
       {message && <div role="alert">{message}</div>}
       <button className="primary" disabled={busy}>{busy ? 'Входим…' : 'Войти'}</button>
       <a className="switch" href="#register">Новый клиент? <b>Зарегистрироваться</b></a>
-      <details><summary>Первый вход в учебную базу</summary>
-        <p>Для тестовой записи задай пароль командой <code>npm run setup</code> в папке <code>back</code>.
-          Зарегистрированные клиенты используют пароль, заданный при регистрации.</p>
-      </details>
     </form>
   </main>
 }

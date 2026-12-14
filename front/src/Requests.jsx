@@ -10,10 +10,10 @@ function Application({ options }) {
     <Choice name="reason" label="Причина обращения" items={options.reasons} />
     <Choice name="payment" label="Способ оплаты" items={options.payments} />
     <label className="wide">Что случилось?
-      <textarea name="description" rows={3} maxLength={1000} required placeholder="Опишите неисправность или нужные работы" />
+      <textarea name="description" rows={3} maxLength={1000} required placeholder="Неисправность или нужные работы" />
     </label>
     <label>Желаемая дата (необязательно)<input type="date" name="preferred" /></label>
-    <small>Дату визита нужно согласовать с СТО. Отправка заявки не бронирует время.</small>
+    <small>Дата предварительная. Время визита не бронируется.</small>
   </>
 }
 
@@ -24,7 +24,6 @@ function Acceptance({ options, item, user }) {
     <label>Пробег при приёме, км<input name="mileage" type="number" min="0" required defaultValue={item.mileage} /></label>
     <label>Плановое закрытие (необязательно)<input name="planned" type="date" /></label>
     <label>Срок оплаты (необязательно)<input name="due" type="date" /></label>
-    <small className="wide">Подтвердите приём автомобиля. Будет создан заказ-наряд.</small>
   </>
 }
 
@@ -50,7 +49,7 @@ function RequestForm({ action, item, options, user, finish, back }) {
       if (!response.ok) return setError(result.error)
       finish(action, result.id)
     } catch {
-      setError('Нет ответа сервера. Обновите список перед повтором.')
+      setError('Нет ответа сервера. Изменения не подтверждены.')
     } finally { setBusy(false) }
   }
   return <form className="intake request-form" onSubmit={submit}>
@@ -98,7 +97,7 @@ export function Requests({ user, revision, onOrder }) {
     {personal && options.data && (options.data.vehicles.length
       ? edit?.action === 'create' ? <div className="notice"><h2>Заявка на ремонт</h2>{form()}</div>
         : <button className="primary create" onClick={() => change('create')}>+ Подать заявку</button>
-      : <div className="notice">Для заявки сначала <a className="text-button" href="#vehicles">добавьте автомобиль</a>.</div>)}
+      : <div className="notice">Нет автомобилей. <a className="text-button" href="#vehicles">Добавить автомобиль</a></div>)}
     {items.length > 0 && <>
       <div className="tabs">
         <button aria-pressed={!pending} onClick={() => setPending(false)}>Все ({items.length})</button>

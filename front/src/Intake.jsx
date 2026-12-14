@@ -44,8 +44,7 @@ export function Client({ self = false }) {
     <Field name="login" label="Логин" autoComplete="username" maxLength={100} />
     <Field name="password" label="Пароль" type="password" autoComplete="new-password"
       minLength={12} maxLength={128} placeholder="От 12 символов" />
-    {self ? <Field name="confirm" label="Повторите пароль" type="password" autoComplete="new-password" maxLength={128} />
-      : <small className="wide">Клиент сможет войти и увидеть свои заказы.</small>}
+    {self && <Field name="confirm" label="Повторите пароль" type="password" autoComplete="new-password" maxLength={128} />}
   </>
 }
 
@@ -73,7 +72,7 @@ function Order({ data, user }) {
       onChange={event => { setOwner(event.target.value); setPlate('') }} />
     <Choice key={'owner-' + owner} name="plate" label="Автомобиль" items={vehicles}
       onChange={event => setPlate(event.target.value)} />
-    {owner && !vehicles.length && <small className="wide">Сначала добавьте автомобиль в разделе «Автомобили».</small>}
+    {owner && !vehicles.length && <small className="wide">У клиента нет автомобилей.</small>}
     <Field key={'car-' + owner + plate} name="mileage" type="number" label="Пробег при приёме, км" defaultValue={car?.mileage} min="0" />
     <Choice name="advisor" label="Мастер-приёмщик" items={user.role === 'Мастер-приёмщик' ? data.advisors.filter(item => item.id === user.id) : data.advisors} />
     <Choice name="shop" label="СТО" items={data.shops} />
@@ -119,7 +118,7 @@ export function Intake({ path, onSaved, user }) {
       setOpen(false)
       onSaved(result.id)
     } catch {
-      setError('Нет ответа сервера. Перед повтором проверьте список записей.')
+      setError('Нет ответа сервера. Сохранение не подтверждено.')
     } finally {
       setBusy(false)
     }

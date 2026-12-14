@@ -276,11 +276,10 @@ body:has(.login) { padding: 0; }
 .login form { display: grid; gap: 20px; padding: 32px; border-radius: 18px; background: white; }
 .login .brand { padding: 0 0 18px; border-bottom: 1px solid #ddd; }
 .login h1 { font-size: 2rem; }
-.login details { font-size: .85rem; color: #555; }
-.login summary { cursor: pointer; }
 .profile { flex-direction: column; align-items: start; gap: 4px; overflow-wrap: anywhere; }
 .profile span { color: #bbb; }
 .profile button { text-decoration: underline; padding-block: 6px; }
+.notice h2 + .order-buttons { margin-top: 16px; }
 .order-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .order-action { border-top: 1px solid #ddd; padding-top: 16px; }
 @media (max-width: 720px) {

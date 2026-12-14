@@ -13,7 +13,7 @@ async function request(path, signal) {
       const body = await response.json()
       throw new Error(body.error)
     }
-    throw new Error('Не удалось получить данные. Проверьте подключение к серверу и БД.')
+    throw new Error('Не удалось получить данные.')
   }
   return response.json()
 }

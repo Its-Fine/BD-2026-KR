@@ -67,7 +67,7 @@ function Page({ section, revision, onOrder, user }) {
           <button key={key} aria-pressed={path === key} onClick={() => setPath(key)}>{title}</button>)}
       </div>}
       {loading && <p role="status">Загружаем данные…</p>}
-      {error && <p role="alert">{error} Нажмите «Обновить данные», чтобы повторить.</p>}
+      {error && <p role="alert">{error}</p>}
       {data && (overview ? <Overview personal={user.role === 'Клиент'} items={data.items} onOrder={onOrder} />
         : <Registry key={path + saved} items={data.items} orders={path === 'orders'} onOrder={onOrder} />)}
     </section>
