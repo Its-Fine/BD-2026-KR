@@ -16,5 +16,41 @@ services:
       - sqlserver-data:/var/opt/mssql
       - ./database:/scripts:ro
 
+  backend:
+    build: ./back
+    container_name: sto-backend
+    restart: unless-stopped
+    depends_on:
+      - database
+    environment:
+      API_HOST: "0.0.0.0"
+      DB_HOST: database
+      DB_PORT: "1433"
+      DB_NAME: BD-2026-KR
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/database').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    build: ./front
+    container_name: sto-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:5173:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
 volumes:
   sqlserver-data:

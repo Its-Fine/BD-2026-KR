@@ -2,7 +2,9 @@
 
 Node.js API for the course project «Заказ-наряд на ремонт автомобиля».
 
-## Local start
+Для запуска всех сервисов в Docker см. [инструкцию в корне проекта](../README.md).
+
+## Локальная разработка без контейнера API
 
 The SQL Server container must be running from the project root:
 
@@ -58,7 +60,7 @@ The second endpoint confirms that the API can connect to `BD-2026-KR`.
 
 ## Заказ-наряды
 
-Сервер слушает только `127.0.0.1`.
+При локальной разработке сервер слушает `127.0.0.1`. В контейнере он слушает `0.0.0.0`, а Docker публикует порт только на `127.0.0.1`.
 При локальном запуске React может обращаться к этим маршрутам через прокси Vite.
 
 - `GET /api/orders` возвращает объект с массивом `items` и параметрами `limit`, `offset`.

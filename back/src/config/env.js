@@ -29,6 +29,7 @@ if (!databasePassword) {
 
 export const env = Object.freeze({
   nodeEnv: process.env.NODE_ENV ?? 'development',
+  apiHost: process.env.API_HOST ?? '127.0.0.1',
   port: parsePort(process.env.PORT, 3000, 'PORT'),
   clientOrigin: process.env.CLIENT_ORIGIN ?? 'http://localhost:5173',
   database: Object.freeze({

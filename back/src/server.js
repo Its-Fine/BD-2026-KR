@@ -9,8 +9,8 @@ async function startServer() {
   await getDatabasePool();
 
   // Учебный API доступен только на этом компьютере.
-  server = app.listen(env.port, '127.0.0.1', () => {
-    console.log(`STO backend is running at http://localhost:${env.port}`);
+  server = app.listen(env.port, env.apiHost, () => {
+    console.log(`STO backend is running at http://${env.apiHost}:${env.port}`);
     console.log(`Database connection: ${env.database.host}:${env.database.port}/${env.database.name}`);
   });
 }

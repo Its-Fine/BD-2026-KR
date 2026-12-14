@@ -1,0 +1,8 @@
+*
+!package.json
+!package-lock.json
+!setup.js
+!src/
+!src/**
+.env*
+**/.env*
