@@ -1,19 +1,9 @@
 import { Router } from 'express';
-import { allow, passwordHash } from '../auth.js';
-import { options, registerClient, addVehicle, openOrder } from '../repositories/intake.repository.js';
+import { allow } from '../auth.js';
+import { createClient, field, invalid } from '../services/clients.js';
+import { options, addVehicle, openOrder } from '../repositories/intake.repository.js';
 
 export const intakeRouter = Router();
-
-
-function invalid(message = 'Проверьте обязательные поля и формат данных.') {
-  throw Object.assign(new Error(message), { statusCode: 400 });
-}
-
-function field(value, max, optional = false) {
-  if (optional && (value == null || value === '')) return null;
-  if (typeof value !== 'string' || !value.trim() || value.trim().length > max) invalid();
-  return value.trim();
-}
 
 function number(value) {
   if (!['number', 'string'].includes(typeof value) || !/^\d+$/.test(value) || +value > 2147483647) invalid();
@@ -25,25 +15,6 @@ function date(value) {
   const parsed = new Date(field(value, 10) + 'T00:00:00Z');
   if (isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) invalid('Проверьте дату.');
   return parsed;
-}
-
-async function client(data) {
-  const kind = field(data.kind, 30);
-  const legal = kind === 'Юридическое лицо';
-  if (!legal && kind !== 'Физическое лицо') invalid();
-  const phone = field(data.phone, 25).replace(/[+()\s-]/g, '');
-  if (!/^\d{10,11}$/.test(phone)) invalid('Введите 10 или 11 цифр телефона.');
-  if (typeof data.password !== 'string' || data.password.length < 12 || data.password.length > 128) {
-    invalid('Пароль должен содержать от 12 до 128 символов.');
-  }
-  const record = {
-    kind, phone, login: field(data.login, 100), surname: field(data.surname, 30),
-    firstName: field(data.firstName, 30), middleName: field(data.middleName, 30, true),
-    company: legal ? field(data.company, 200) : null, taxId: legal ? field(data.taxId, 10) : null,
-    address: field(data.address, 250, true),
-  };
-  record.hash = await passwordHash(data.password);
-  return registerClient(record);
 }
 
 function vehicle(data) {
@@ -65,7 +36,12 @@ function order(data) {
 intakeRouter.use(allow('intake'));
 intakeRouter.get('/intake/options', async (_req, res) => res.json(await options()));
 
-for (const [path, create] of Object.entries({ clients: client, vehicles: vehicle, orders: order })) {
+intakeRouter.post('/clients', async (req, res) => {
+  const { id } = await createClient(req.body);
+  res.status(201).json({ id });
+});
+
+for (const [path, create] of Object.entries({ vehicles: vehicle, orders: order })) {
   intakeRouter.post('/' + path, async (req, res) => {
     if (!req.is('application/json') || !req.body) invalid();
     try {
@@ -74,12 +50,10 @@ for (const [path, create] of Object.entries({ clients: client, vehicles: vehicle
     } catch (error) {
       if (error.statusCode === 400) throw error;
       if ([2601, 2627].includes(error.number)) {
-        return res.status(409).json({ error: path === 'clients'
-          ? 'Телефон или логин уже используется.' : 'Госномер или VIN уже используется.' });
+        return res.status(409).json({ error: 'Госномер или VIN уже используется.' });
       }
       if (error.number >= 50000 && error.number < 60000) invalid(error.message);
       if (error.number === 547) invalid({
-        clients: 'Проверьте реквизиты организации. ИНН / ЕДРПОУ должен содержать 8 или 10 цифр.',
         vehicles: 'Проверьте госномер (кириллица), VIN, год выпуска и выбранные справочники.',
         orders: 'Проверьте срок оплаты и выбранные справочники.',
       }[path]);

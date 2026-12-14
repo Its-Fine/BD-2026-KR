@@ -63,7 +63,7 @@ function Page({ section, revision, onOrder, user }) {
       </div>}
       {loading && <p role="status">Загружаем данные…</p>}
       {error && <p role="alert">{error} Нажмите «Обновить данные», чтобы повторить.</p>}
-      {data && (overview ? <Overview items={data.items} onOrder={onOrder} />
+      {data && (overview ? <Overview personal={user.role === 'Клиент'} items={data.items} onOrder={onOrder} />
         : <Registry key={path + saved} items={data.items} orders={path === 'orders'} onOrder={onOrder} />)}
     </section>
   )
@@ -118,7 +118,7 @@ function Workspace({ user, logout }) {
 
       <main>
         <header className="topbar">
-          <h1><strong>{section.title}</strong>{section.id === 'overview' && ' автосервиса'}</h1>
+          <h1>{user.role === 'Клиент' && section.id === 'overview' ? <strong>Личный кабинет</strong> : <><strong>{section.title}</strong>{section.id === 'overview' && ' автосервиса'}</>}</h1>
           <button type="button" onClick={() => setRevision(value => value + 1)} aria-label="Обновить данные">
             <Icon name="refresh" /><span>Обновить данные</span>
           </button>

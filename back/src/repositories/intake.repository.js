@@ -41,7 +41,7 @@ export async function registerClient(client) {
       declare @uid int = scope_identity();
       insert dbo.[КЛИЕНТ] ([FK_ID_пользователя], [Тип_клиента], [Наименование_организации],
         [ИНН_ЕДРПОУ], [Адрес]) values (@uid, @kind, @company, @taxId, @address);
-      select cast(scope_identity() as int) as id;
+      select cast(scope_identity() as int) as id, @uid as userId;
       commit transaction;
     end try
     begin catch

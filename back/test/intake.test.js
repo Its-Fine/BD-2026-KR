@@ -47,7 +47,7 @@ async function post(url, path, data, status) {
 }
 
 // Запись проверяется только в отдельной базе, созданной этим тестом.
-if (process.env.TEST_INTAKE === '1') test('Регистрация → автомобиль → заказ', async t => {
+if (process.env.TEST_INTAKE === '1') test('Саморегистрация, права клиента и полный цикл заказа', async t => {
   const name = 'sto_test_' + randomBytes(10).toString('hex');
   const admin = await getDatabasePool();
   await admin.request().batch('create database [' + name + ']');
@@ -69,11 +69,33 @@ if (process.env.TEST_INTAKE === '1') test('Регистрация → автом
       kind: 'Физическое лицо', surname: 'Тест', firstName: 'Пример', phone: '70000000001',
       login: 'test_client', password: randomBytes(20).toString('hex'), role: 'Администратор',
     };
-    const id = await post(url, 'clients', client, 201);
+    const signup = data => globalThis.fetch(url + 'register', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    });
+    assert.equal((await signup({ ...client, password: 'short' })).status, 400);
+    const registered = await signup({ ...client, clientId: 1, userId: 1 });
+    assert.equal(registered.status, 201);
+    assert.deepEqual(await registered.json(), { registered: true });
+    const self = sessionFetch(registered.headers.get('set-cookie').split(';')[0]);
+    const profile = await (await self(url + 'me')).json();
+    assert.equal(profile.role, 'Клиент');
+    assert.deepEqual(profile.rights, ['orders']);
+    assert.deepEqual((await (await self(url + 'orders')).json()).items, []);
+    assert.equal((await self(url + 'clients')).status, 403);
+    assert.equal((await self(url + 'intake/options')).status, 403);
+    const id = profile.clientId;
+    assert.ok(id > 1);
+    assert.equal((await signup({ ...client, login: 'other' })).status, 409);
+    assert.equal((await signup({ ...client, phone: '70000000002' })).status, 409);
     await post(url, 'clients', { ...client, phone: '70000000002' }, 409);
     const legal = { ...client, phone: '70000000003', login: 'company', kind: 'Юридическое лицо', company: 'Тест' };
     await post(url, 'clients', { ...legal, taxId: '123' }, 400);
     await post(url, 'clients', { ...legal, taxId: '12345678' }, 201);
+    const existing = await signup({ ...client, login: 'another', phone: legal.phone });
+    assert.equal(existing.status, 409);
+    assert.equal(existing.headers.get('set-cookie'), null);
+    const company = await signup({ ...legal, login: 'self_company', phone: '70000000004', taxId: '1234567890' });
+    assert.equal(company.status, 201);
     const user = await db.request().query(`
       select k.[Наименование] as category, len(p.[Пароль_хэш]) as size
       from dbo.[ПОЛЬЗОВАТЕЛЬ] p join dbo.[КАТЕГОРИЯ_ПОЛЬЗОВАТЕЛЯ] k
@@ -90,6 +112,7 @@ if (process.env.TEST_INTAKE === '1') test('Регистрация → автом
       repair: opts.repairs[0].id, reason: opts.reasons[0].id, payment: opts.payments[0].id, mileage: 123 };
     await post(url, 'orders', { ...order, mileage: 50 }, 400);
     const orderId = await post(url, 'orders', order, 201);
+    assert.equal((await self(url + 'orders/' + orderId)).status, 200);
     const detail = await (await fetch(url + 'orders/' + orderId)).json();
     assert.equal(detail.status, 'Открыт');
     assert.equal(detail.mileage, 123);

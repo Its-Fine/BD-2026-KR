@@ -22,7 +22,7 @@ function Choice({ name, label, items, ...props }) {
   )
 }
 
-function Client() {
+export function Client({ self = false }) {
   const [legal, setLegal] = useState(false)
   return <>
     <label className="wide">Тип клиента
@@ -44,7 +44,8 @@ function Client() {
     <Field name="login" label="Логин" autoComplete="username" maxLength={100} />
     <Field name="password" label="Пароль" type="password" autoComplete="new-password"
       minLength={12} maxLength={128} placeholder="От 12 символов" />
-    <small className="wide">Клиент сможет войти и увидеть свои заказы.</small>
+    {self ? <Field name="confirm" label="Повторите пароль" type="password" autoComplete="new-password" maxLength={128} />
+      : <small className="wide">Клиент сможет войти и увидеть свои заказы.</small>}
   </>
 }
 

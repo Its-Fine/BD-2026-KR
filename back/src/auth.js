@@ -1,13 +1,8 @@
-import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { passwordHash } from './services/password.js';
+import { createClient } from './services/clients.js';
 import { Router } from 'express';
 import { getDatabasePool } from './config/database.js';
-
-const derive = promisify(scrypt);
-export async function passwordHash(password, salt = randomBytes(16).toString('hex')) {
-  const hash = await derive(password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 ** 2 });
-  return ['scrypt', 32768, 8, 3, salt, hash.toString('hex')].join('$');
-}
 
 const intake = ['orders', 'clients', 'vehicles', 'works', 'stock', 'intake', 'work', 'part', 'finalize', 'close'];
 const finance = ['orders', 'payments', 'pay', 'reports'];
@@ -37,8 +32,9 @@ function tokenOf(req) {
 }
 
 const failures = new Map();
+const signups = new Map();
 setInterval(() => {
-  for (const map of [sessions, failures]) {
+  for (const map of [sessions, failures, signups]) {
     for (const [key, value] of map) if (value.expires <= Date.now()) map.delete(key);
   }
 }, 60000).unref();
@@ -52,6 +48,26 @@ auth.use((req, res, next) => {
         !req.is('application/json')) return res.status(403).json({ error: 'Запрос отклонён.' });
   }
   next();
+});
+
+function startSession(req, res, id) {
+  sessions.delete(tokenOf(req));
+  res.cookie(cookie, createSession(id), { ...attributes, maxAge: ttl });
+}
+
+auth.post('/register', async (req, res) => {
+  const current = sessions.get(tokenOf(req));
+  if (current?.expires > Date.now()) return res.status(409).json({ error: 'Сначала выйдите из текущей записи.' });
+  const now = Date.now();
+  let attempts = signups.get(req.ip);
+  if (!attempts || attempts.expires <= now) {
+    attempts = { count: 0, expires: now + 60000 };
+    signups.set(req.ip, attempts);
+  }
+  if (++attempts.count > 10) return res.status(429).json({ error: 'Повторите регистрацию через минуту.' });
+  const { userId } = await createClient(req.body);
+  startSession(req, res, userId);
+  res.status(201).json({ registered: true });
 });
 
 auth.post('/login', async (req, res) => {
@@ -73,8 +89,8 @@ auth.post('/login', async (req, res) => {
   if (!salt || Buffer.byteLength(row.digest) !== Buffer.byteLength(candidate)
     || !timingSafeEqual(Buffer.from(row.digest), Buffer.from(candidate))) return deny();
   failures.delete(req.ip);
-  sessions.delete(tokenOf(req));
-  res.cookie(cookie, createSession(row.id), { ...attributes, maxAge: ttl }).sendStatus(204);
+  startSession(req, res, row.id);
+  res.sendStatus(204);
 });
 
 auth.post('/logout', (req, res) => {

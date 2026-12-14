@@ -289,3 +289,10 @@ body:has(.login) { padding: 0; }
 @media (max-width: 480px) {
   .login form { padding: 18px; }
 }
+.login.signup { max-width: 780px; }
+.login form { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.login .switch { text-align: center; font-size: .9rem; }
+.login .switch b { text-decoration: underline; text-underline-offset: 3px; }
+.login .switch:hover b { color: #555; }
+.signup h1 { font-size: clamp(1.6rem, 5vw, 2rem); }
+.signup .intake > label:has(input[name=address], input[name=login]) { grid-column: 1 / -1; }

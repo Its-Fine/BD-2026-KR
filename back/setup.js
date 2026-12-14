@@ -1,4 +1,4 @@
-import { passwordHash } from './src/auth.js';
+import { passwordHash } from './src/services/password.js';
 import { getDatabasePool, closeDatabasePool } from './src/config/database.js';
 import { createInterface } from 'node:readline';
 import { Writable } from 'node:stream';
