@@ -27,9 +27,38 @@ The backend reads `DB_PASSWORD` from the project root `.env`. Other settings hav
 
 The second endpoint confirms that the API can connect to `BD-2026-KR`.
 
+## Вход и права
+
+Из папки `back` запусти `npm run setup` в отдельном терминале PowerShell.
+Выбери индекс активной тестовой записи с ролью «Администратор» и дважды
+введи свой пароль (12–128 символов). Ввод скрыт. Запомни логин из столбца
+`login`. Команда заменяет только заглушку `SEED_DISABLED` выбранной записи.
+Для проверки других ролей повтори команду с другим индексом.
+
+`POST /api/login` принимает JSON с полями `login` и `password`. После входа
+сервер устанавливает HttpOnly cookie. `GET /api/me` возвращает имя, роль и
+разрешения. `POST /api/logout` завершает сеанс. Сессии хранятся в памяти
+до 8 часов или до перезапуска сервера. Для POST нужен Content-Type application/json.
+Без входа доступны проверка состояния сервера и маршруты входа и выхода.
+
+| Категория | Доступ |
+| --- | --- |
+| Администратор | Все разделы и операции |
+| Начальник СТО | Просмотр всех разделов и отчётов |
+| Мастер-приёмщик | Регистрация клиента, приём автомобиля, работы и детали, оформление и закрытие |
+| Автомеханик | Просмотр заказов и работ, добавление работ от своего имени |
+| Кладовщик | Заказы, склад и добавление деталей |
+| Бухгалтер | Заказы, оплаты, задолженности и отчёты |
+| Клиент | Обзор и карточки только собственных заказов |
+
+Права приложения заданы в `src/auth.js`. Роль и статус сервер получает из БД при каждом запросе.
+Запросы к `/api/orders/:id/work`, `/part`, `/finalize`, `/pay`, `/close`
+(POST с тем же префиксом) вызывают процедуры из `database/05_procedures.sql`.
+Успешный ответ имеет статус 204.
+
 ## Заказ-наряды
 
-Сервер слушает только `127.0.0.1`. Авторизации пока нет.
+Сервер слушает только `127.0.0.1`.
 При локальном запуске React может обращаться к этим маршрутам через прокси Vite.
 
 - `GET /api/orders` возвращает объект с массивом `items` и параметрами `limit`, `offset`.
@@ -49,18 +78,22 @@ The second endpoint confirms that the API can connect to `BD-2026-KR`.
 ### Проверка из PowerShell
 
 ```powershell
-$orders = Invoke-RestMethod 'http://127.0.0.1:3000/api/orders?limit=5'
+# Введи логин и пароль администратора в локальном окне PowerShell
+$credential = Get-Credential
+$body = @{login=$credential.UserName; password=$credential.GetNetworkCredential().Password} | ConvertTo-Json
+Invoke-RestMethod 'http://127.0.0.1:3000/api/login' -Method Post -ContentType 'application/json; charset=utf-8' -Body $body -SessionVariable sto
+Remove-Variable body, credential
+$orders = Invoke-RestMethod -WebSession $sto 'http://127.0.0.1:3000/api/orders?limit=5'
 $orders.items | Format-Table id, createdDate, make, model, status, totalWithVat
 if ($orders.items.Count -gt 0) {
     $orderId = $orders.items[0].id
-    Invoke-RestMethod "http://127.0.0.1:3000/api/orders/$orderId" | ConvertTo-Json -Depth 5
+    Invoke-RestMethod -WebSession $sto "http://127.0.0.1:3000/api/orders/$orderId" | ConvertTo-Json -Depth 5
 }
 ```
 
 ## Регистрация и приём автомобиля
 
-Интерфейс предназначен для локального учебного запуска. Аутентификации и
-проверки прав пока нет. Не открывай доступ к серверу из внешней сети.
+Интерфейс предназначен для локального учебного запуска. Не открывай доступ к серверу из внешней сети.
 
 - `GET /api/intake/options` возвращает справочники для форм и связь автомобилей с владельцами.
 - `POST /api/clients` регистрирует физлицо или организацию. Пользователь и клиент
@@ -114,7 +147,8 @@ try { npm test } finally { Remove-Item Env:TEST_INTAKE }
 Неизвестный отчёт возвращает HTTP 404. Ошибка в параметрах отчёта возвращает HTTP 400.
 
 ```powershell
-$report = Invoke-RestMethod 'http://127.0.0.1:3000/api/reports/revenue?year=2026'
+# Используй сессию из примера выше
+$report = Invoke-RestMethod -WebSession $sto 'http://127.0.0.1:3000/api/reports/revenue?year=2026'
 $report.items | Format-Table
 ```
 

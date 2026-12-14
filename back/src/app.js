@@ -1,3 +1,5 @@
+import { auth, allow } from './auth.js';
+import { actions } from './routes/actions.js';
 import cors from 'cors';
 import express from 'express';
 import { env } from './config/env.js';
@@ -19,7 +21,8 @@ app.use(
 app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/health', healthRouter);
-app.use('/api/orders', ordersRouter);
+app.use('/api', auth);
+app.use('/api/orders', allow('orders'), actions, ordersRouter);
 app.use('/api', catalogRouter);
 app.use('/api', intakeRouter);
 

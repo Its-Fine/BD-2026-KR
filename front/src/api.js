@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react'
 
+export async function apiFetch(...args) {
+  const response = await fetch(...args)
+  if (response.status === 401) window.dispatchEvent(new Event('session-end'))
+  return response
+}
+
 async function request(path, signal) {
-  const response = await fetch('/api/' + path, { signal, cache: 'no-store' })
+  const response = await apiFetch('/api/' + path, { signal, cache: 'no-store' })
   if (!response.ok) {
-    if (response.status === 400 || response.status === 404) {
+    if (response.status === 403 || response.status === 400 || response.status === 404) {
       const body = await response.json()
       throw new Error(body.error)
     }

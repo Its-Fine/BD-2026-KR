@@ -1,10 +1,9 @@
 import { Router } from 'express';
-import { promisify } from 'node:util';
-import { randomBytes, scrypt } from 'node:crypto';
+import { allow, passwordHash } from '../auth.js';
 import { options, registerClient, addVehicle, openOrder } from '../repositories/intake.repository.js';
 
 export const intakeRouter = Router();
-const derive = promisify(scrypt);
+
 
 function invalid(message = 'Проверьте обязательные поля и формат данных.') {
   throw Object.assign(new Error(message), { statusCode: 400 });
@@ -43,9 +42,7 @@ async function client(data) {
     company: legal ? field(data.company, 200) : null, taxId: legal ? field(data.taxId, 10) : null,
     address: field(data.address, 250, true),
   };
-  const salt = randomBytes(16).toString('hex');
-  const hash = await derive(data.password, salt, 64, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 ** 2 });
-  record.hash = ['scrypt', 32768, 8, 3, salt, hash.toString('hex')].join('$');
+  record.hash = await passwordHash(data.password);
   return registerClient(record);
 }
 
@@ -65,16 +62,14 @@ function order(data) {
   });
 }
 
+intakeRouter.use(allow('intake'));
 intakeRouter.get('/intake/options', async (_req, res) => res.json(await options()));
 
 for (const [path, create] of Object.entries({ clients: client, vehicles: vehicle, orders: order })) {
   intakeRouter.post('/' + path, async (req, res) => {
-    const origin = req.get('origin');
-    if (origin && !['http://127.0.0.1:5173', 'http://localhost:5173'].includes(origin)) {
-      return res.status(403).json({ error: 'Запрос разрешён только из локального интерфейса.' });
-    }
     if (!req.is('application/json') || !req.body) invalid();
     try {
+      if (path === 'orders' && req.user.role === 'Мастер-приёмщик') req.body.advisor = req.user.id;
       res.status(201).json(await create(req.body));
     } catch (error) {
       if (error.statusCode === 400) throw error;

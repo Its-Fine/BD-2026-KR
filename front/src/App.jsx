@@ -1,3 +1,4 @@
+import { Session } from './Session'
 import { useEffect, useState } from 'react'
 import { useData } from './api'
 import { OrderDialog, Overview } from './Orders'
@@ -41,7 +42,7 @@ function Icon({ name, size = 20 }) {
   )
 }
 
-function Page({ section, revision, onOrder }) {
+function Page({ section, revision, onOrder, user }) {
   const overview = section.id === 'overview'
   const [path, setPath] = useState(overview ? 'orders' : section.id)
   const [saved, setSaved] = useState(null)
@@ -52,7 +53,7 @@ function Page({ section, revision, onOrder }) {
   }
   return (
     <section aria-label={section.title}>
-      {!overview && <Intake path={path} onSaved={created} />}
+      {!overview && user.rights.includes('intake') && <Intake user={user} path={path} onSaved={created} />}
       {saved && <p className="success" role="status">
         {{ clients: 'Клиент зарегистрирован. Код', vehicles: 'Добавлен автомобиль', orders: 'Создан заказ-наряд №' }[path]} {saved}
       </p>}
@@ -72,8 +73,10 @@ function currentSection() {
   return sections.find(item => '#' + item.id === window.location.hash) ?? sections[0]
 }
 
-function App() {
-  const [section, setSection] = useState(currentSection)
+function Workspace({ user, logout }) {
+  const visible = sections.filter(item => item.id === 'overview' || user.rights.includes(item.id))
+  const [requested, setSection] = useState(currentSection)
+  const section = visible.includes(requested) ? requested : visible[0]
   const [menuOpen, setMenuOpen] = useState(false)
   const [orderId, setOrderId] = useState(null)
   const [revision, setRevision] = useState(0)
@@ -100,14 +103,17 @@ function App() {
           <Icon name={menuOpen ? 'close' : 'menu'} />Меню
         </button>
         <nav id="sections" className={menuOpen ? 'open' : ''} aria-label="Разделы">
-          {sections.map(item => (
+          {visible.map(item => (
             <a key={item.id} href={'#' + item.id} onClick={() => setMenuOpen(false)}
               aria-current={section.id === item.id ? 'page' : undefined}>
               <Icon name={item.icon} />{item.title}
             </a>
           ))}
         </nav>
-        <div className="profile"><Icon name="user" size={23} />Администратор</div>
+        <div className="profile">
+          <strong>{user.name}</strong><span>{user.role}</span>
+          <button onClick={logout}>Выйти</button>
+        </div>
       </aside>
 
       <main>
@@ -118,12 +124,14 @@ function App() {
           </button>
         </header>
         {section.id === 'reports' ? <Reports revision={revision} onOrder={setOrderId} />
-          : <Page key={section.id} section={section} revision={revision} onOrder={setOrderId} />}
+          : <Page user={user} key={section.id} section={section} revision={revision} onOrder={setOrderId} />}
       </main>
 
-      {orderId && <OrderDialog id={orderId} onClose={() => setOrderId(null)} />}
+      {orderId && <OrderDialog user={user} revision={revision} onChanged={() => setRevision(n => n + 1)} id={orderId} onClose={() => setOrderId(null)} />}
     </>
   )
 }
 
-export default App
+export default function App() {
+  return <Session>{(user, logout) => <Workspace user={user} logout={logout} />}</Session>
+}

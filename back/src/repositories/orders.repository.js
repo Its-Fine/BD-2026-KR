@@ -13,14 +13,16 @@ const orderColumns = `
   [Статус] as [status],
   [Общая_сумма_с_НДС] as [totalWithVat]`;
 
-export async function findOrders(limit, offset) {
+export async function findOrders(limit, offset, clientId) {
   const pool = await getDatabasePool();
   const result = await pool.request()
+    .input('owner', sql.Int, clientId)
     .input('limit', sql.Int, limit)
     .input('offset', sql.Int, offset)
     .query(`
       select ${orderColumns}
       from dbo.[V_ЗАКАЗ_НАРЯДЫ]
+      where (@owner is null or [FK_ID_клиента] = @owner)
       order by [Дата_оформления] desc, [ID_заказ_наряда] desc
       offset @offset rows fetch next @limit rows only;
     `);
@@ -28,10 +30,12 @@ export async function findOrders(limit, offset) {
   return result.recordset;
 }
 
-export async function findOrderById(id) {
+export async function findOrderById(id, clientId) {
   const pool = await getDatabasePool();
   // Отдельные выборки не дублируют строки работ при наличии нескольких запчастей.
-  const result = await pool.request().input('id', sql.Int, id).query(`
+  const result = await pool.request().input('owner', sql.Int, clientId).input('id', sql.Int, id).query(`
+    if @owner is not null and not exists (select 1 from dbo.[V_ЗАКАЗ_НАРЯДЫ]
+      where [ID_заказ_наряда] = @id and [FK_ID_клиента] = @owner) return;
     select ${orderColumns},
       [FK_ID_клиента] as [customerId],
       [Мастер_приёмщик] as [advisor],
@@ -78,7 +82,7 @@ export async function findOrderById(id) {
   `);
 
   const [orders, works, parts, payments] = result.recordsets;
-  if (!orders.length) return null;
+  if (!orders?.length) return null;
 
   return { ...orders[0], works, parts, payment: payments[0] ?? null };
 }

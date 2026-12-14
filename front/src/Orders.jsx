@@ -1,3 +1,4 @@
+import { Actions } from './Actions'
 import { useEffect, useRef } from 'react'
 import { useData } from './api'
 import { date, money } from './format'
@@ -104,9 +105,9 @@ function Details({ order }) {
   )
 }
 
-export function OrderDialog({ id, onClose }) {
+export function OrderDialog({ id, onClose, user, revision, onChanged }) {
   const dialog = useRef(null)
-  const { data, error, loading } = useData('orders/' + id, 0)
+  const { data, error, loading } = useData('orders/' + id, revision)
   useEffect(() => {
     const element = dialog.current
     element.showModal()
@@ -121,6 +122,7 @@ export function OrderDialog({ id, onClose }) {
       {loading && <p role="status">Загружаем заказ…</p>}
       {error && <p role="alert">{error}</p>}
       {data && <Details order={data} />}
+      {data && !loading && <Actions order={data} user={user} onChanged={onChanged} />}
     </dialog>
   )
 }

@@ -271,3 +271,21 @@ dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
   th, td, td:not(.number), .number { white-space: normal; overflow-wrap: anywhere; padding: 5px; font-size: 9pt; min-width: 0; }
   .text-button { font-size: inherit; text-decoration: none; }
 }
+body:has(.login) { padding: 0; }
+.login { display: grid; align-items: center; min-height: 100dvh; max-width: 550px; }
+.login form { display: grid; gap: 20px; padding: 32px; border-radius: 18px; background: white; }
+.login .brand { padding: 0 0 18px; border-bottom: 1px solid #ddd; }
+.login h1 { font-size: 2rem; }
+.login details { font-size: .85rem; color: #555; }
+.login summary { cursor: pointer; }
+.profile { flex-direction: column; align-items: start; gap: 4px; overflow-wrap: anywhere; }
+.profile span { color: #bbb; }
+.profile button { text-decoration: underline; padding-block: 6px; }
+.order-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.order-action { border-top: 1px solid #ddd; padding-top: 16px; }
+@media (max-width: 720px) {
+  nav.open + .profile { display: flex; width: 100%; padding: 8px; }
+}
+@media (max-width: 480px) {
+  .login form { padding: 18px; }
+}

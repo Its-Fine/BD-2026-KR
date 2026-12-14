@@ -1,3 +1,4 @@
+import { sessionFetch, staffFetch } from '../support/session.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
@@ -6,8 +7,13 @@ import { readFile } from 'node:fs/promises';
 import { app } from '../src/app.js';
 import { getDatabasePool, closeDatabasePool } from '../src/config/database.js';
 
+let fetch;
+
 test('Формы получают справочники и отклоняют пустые запросы', async t => {
   const { url } = await start(t);
+  assert.equal((await globalThis.fetch(url + 'orders')).status, 401);
+  const mechanic = await staffFetch('Автомеханик');
+  assert.equal((await mechanic(url + 'clients')).status, 403);
   const response = await fetch(url + 'intake/options');
   assert.equal(response.status, 200);
   const options = await response.json();
@@ -20,6 +26,7 @@ test('Формы получают справочники и отклоняют �
 });
 
 async function start(t) {
+  fetch = await staffFetch();
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(async () => {
@@ -33,6 +40,7 @@ async function post(url, path, data, status) {
   const response = await fetch(url + path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   });
+  if (response.status === 204 && status === 204) return;
   const result = await response.json();
   assert.equal(response.status, status, path + ' ' + (result.error ?? ''));
   return result.id;
@@ -86,6 +94,43 @@ if (process.env.TEST_INTAKE === '1') test('Регистрация → автом
     assert.equal(detail.status, 'Открыт');
     assert.equal(detail.mileage, 123);
     assert.equal(detail.plateNumber, car.plate);
+    const path = 'orders/' + orderId;
+    const adminFetch = fetch;
+    const login = await globalThis.fetch(url + 'login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(client),
+    });
+    assert.equal(login.status, 204);
+    fetch = sessionFetch(login.headers.get('set-cookie').split(';')[0]);
+    assert.equal((await fetch(url + 'clients')).status, 403);
+    assert.equal((await fetch(url + 'reports/overdue')).status, 403);
+    assert.equal((await fetch(url + 'orders/1')).status, 404);
+    assert.equal((await fetch(url + path)).status, 200);
+    assert.deepEqual((await (await fetch(url + 'orders')).json()).items.map(row => row.id), [orderId]);
+    await post(url, path + '/close', {}, 403);
+    await post(url, 'logout', {}, 204);
+    assert.equal((await fetch(url + path)).status, 401);
+    fetch = adminFetch;
+    const work = await (await fetch(url + 'orders/options/work')).json();
+    const parts = await (await fetch(url + 'orders/options/part')).json();
+    await post(url, path + '/finalize', { vat: 20 }, 400);
+    await post(url, path + '/work', { code: work.items[0].id, mechanic: work.mechanics[0].id, hours: 2 }, 204);
+    await post(url, path + '/part', { code: parts.items[0].id, source: 'СТО', quantity: 1 }, 204);
+    await post(url, path + '/finalize', { vat: 20 }, 204);
+    const fixed = await (await fetch(url + path)).json();
+    assert.equal(fixed.status, 'В работе');
+    assert.equal(fixed.works.length, 1);
+    assert.equal(fixed.parts.length, 1);
+    await post(url, path + '/part', { code: parts.items[0].id, source: 'СТО', quantity: 1 }, 400);
+    await post(url, path + '/pay', { amount: 1 }, 400);
+    fetch = await staffFetch('Бухгалтер');
+    await post(url, path + '/pay', { amount: fixed.totalWithVat }, 204);
+    await post(url, path + '/pay', { amount: fixed.totalWithVat }, 400);
+    await post(url, path + '/close', {}, 403);
+    fetch = await staffFetch('Мастер-приёмщик');
+    await post(url, path + '/close', {}, 204);
+    const done = await (await fetch(url + path)).json();
+    assert.equal(done.payment.status, 'Оплачено');
+    assert.equal(done.status, 'Закрыт');
   } finally {
     await closeDatabasePool();
     const pool = await getDatabasePool();

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useData } from './api'
+import { apiFetch, useData } from './api'
 
 const actions = {
   clients: ['Добавить клиента', 'Регистрация клиента', 'Зарегистрировать'],
@@ -44,7 +44,7 @@ function Client() {
     <Field name="login" label="Логин" autoComplete="username" maxLength={100} />
     <Field name="password" label="Пароль" type="password" autoComplete="new-password"
       minLength={12} maxLength={128} placeholder="От 12 символов" />
-    <small className="wide">Учётная запись создаётся вместе с клиентом. Вход пока недоступен.</small>
+    <small className="wide">Клиент сможет войти и увидеть свои заказы.</small>
   </>
 }
 
@@ -62,7 +62,7 @@ function Vehicle({ data }) {
   </>
 }
 
-function Order({ data }) {
+function Order({ data, user }) {
   const [owner, setOwner] = useState('')
   const [plate, setPlate] = useState('')
   const vehicles = data.vehicles.filter(item => String(item.owner) === owner)
@@ -74,7 +74,7 @@ function Order({ data }) {
       onChange={event => setPlate(event.target.value)} />
     {owner && !vehicles.length && <small className="wide">Сначала добавьте автомобиль в разделе «Автомобили».</small>}
     <Field key={'car-' + owner + plate} name="mileage" type="number" label="Пробег при приёме, км" defaultValue={car?.mileage} min="0" />
-    <Choice name="advisor" label="Мастер-приёмщик" items={data.advisors} />
+    <Choice name="advisor" label="Мастер-приёмщик" items={user.role === 'Мастер-приёмщик' ? data.advisors.filter(item => item.id === user.id) : data.advisors} />
     <Choice name="shop" label="СТО" items={data.shops} />
     <Choice name="repair" label="Вид ремонта" items={data.repairs} />
     <Choice name="reason" label="Причина обращения" items={data.reasons} />
@@ -84,14 +84,14 @@ function Order({ data }) {
   </>
 }
 
-function VehicleOrOrder({ path }) {
+function VehicleOrOrder({ path, user }) {
   const { data, error } = useData('intake/options', 0)
   if (error) return <p role="alert">{error}</p>
   if (!data) return <p role="status">Загружаем справочники…</p>
-  return path === 'vehicles' ? <Vehicle data={data} /> : <Order data={data} />
+  return path === 'vehicles' ? <Vehicle data={data} /> : <Order user={user} data={data} />
 }
 
-export function Intake({ path, onSaved }) {
+export function Intake({ path, onSaved, user }) {
   const dialog = useRef(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -110,7 +110,7 @@ export function Intake({ path, onSaved }) {
     setBusy(true)
     setError('')
     try {
-      const response = await fetch('/api/' + path, {
+      const response = await apiFetch('/api/' + path, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values),
       })
       const result = await response.json()
@@ -133,7 +133,7 @@ export function Intake({ path, onSaved }) {
         <button className="secondary" disabled={busy} onClick={() => setOpen(false)}>Отмена</button>
       </div>
       <form className="intake" onSubmit={save}>
-        {path === 'clients' ? <Client /> : <VehicleOrOrder path={path} />}
+        {path === 'clients' ? <Client /> : <VehicleOrOrder user={user} path={path} />}
         {error && <div role="alert" className="wide">{error}</div>}
         <button className="primary wide" disabled={busy}>{busy ? 'Сохранение…' : submit}</button>
       </form>

@@ -1,13 +1,16 @@
+import { staffFetch } from '../support/session.js';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
 import { app } from '../src/app.js';
 import { closeDatabasePool, getDatabasePool } from '../src/config/database.js';
 
+let fetch;
 let server;
 let url;
 
 before(async () => {
+  fetch = await staffFetch();
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   url = 'http://127.0.0.1:' + server.address().port + '/api/';
