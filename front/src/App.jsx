@@ -1,18 +1,24 @@
-import { useEffect, useRef, useState } from 'react'
-import repair from './assets/repair.webp'
-import car from './assets/car.webp'
-import parts from './assets/parts.webp'
+import { useEffect, useState } from 'react'
+import { useData } from './api'
+import { OrderDialog, Overview } from './Orders'
+import { Registry } from './Registry'
+import { Reports } from './Reports'
 import './App.css'
 
 const sections = [
-  { title: 'Заказ-наряды', icon: 'orders', image: repair, message: 'Список заказ-нарядов пока не подключён к серверу.' },
-  { title: 'Клиенты', icon: 'clients', message: 'Справочник клиентов пока не подключён к серверу.' },
-  { title: 'Автомобили', icon: 'car', image: car, message: 'Список автомобилей пока не подключён к серверу.' },
-  { title: 'Склад', icon: 'parts', image: parts, message: 'Данные об остатках запчастей пока недоступны.' },
-  { title: 'Оплаты', icon: 'payments', message: 'Журнал оплат пока не подключён к серверу.' },
+  { id: 'overview', icon: 'overview', title: 'Обзор' },
+  { id: 'orders', icon: 'orders', title: 'Заказ-наряды' },
+  { id: 'clients', icon: 'clients', title: 'Клиенты' },
+  { id: 'vehicles', icon: 'car', title: 'Автомобили' },
+  { id: 'works', icon: 'works', title: 'Работы' },
+  { id: 'stock', icon: 'parts', title: 'Склад', tabs: [['stock', 'Остатки'], ['movements', 'Движения']] },
+  { id: 'payments', icon: 'payments', title: 'Оплаты', tabs: [['payments', 'Платежи'], ['debts', 'Задолженность']] },
+  { id: 'reports', icon: 'reports', title: 'Отчёты' },
 ]
 
 const icons = {
+  works: <path d="M14 4a6 6 0 0 0-3 7l-8 8a2 2 0 0 0 3 3l8-8a6 6 0 0 0 7-8l-4 4-3-3 4-4a6 6 0 0 0-4 1Z"/>,
+  reports: <path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/>,
   overview: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />,
   orders: <><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M8 4H4v18h16V4h-4M8 11h8m-8 5h6"/></>,
   clients: <><circle cx="9" cy="8" r="4"/><path d="M2 20a7 6 0 0 1 14 0m0-16a4 4 0 0 1 0 8m2 3q4 1 4 5"/></>,
@@ -34,68 +40,49 @@ function Icon({ name, size = 20 }) {
   )
 }
 
-async function checkService(url, signal) {
-  try {
-    const response = await fetch(url, { signal, cache: 'no-store' })
-    if (!response.ok) return null
-    const data = await response.json()
-    return data.status === 'ok' ? data : null
-  } catch {
-    return null
-  }
+function Page({ section, revision, onOrder }) {
+  const overview = section.id === 'overview'
+  const [path, setPath] = useState(overview ? 'orders' : section.id)
+  const { data, loading, error } = useData(path, revision)
+  return (
+    <section aria-label={section.title}>
+      {section.tabs && <div className="tabs">
+        {section.tabs.map(([key, title]) =>
+          <button key={key} aria-pressed={path === key} onClick={() => setPath(key)}>{title}</button>)}
+      </div>}
+      {loading && <p role="status">Загружаем данные…</p>}
+      {error && <p role="alert">{error} Нажмите «Обновить данные», чтобы повторить.</p>}
+      {data && (overview ? <Overview items={data.items} onOrder={onOrder} />
+        : <Registry key={path} items={data.items} orders={path === 'orders'} onOrder={onOrder} />)}
+    </section>
+  )
 }
 
-function useHealth() {
-  const [results, setResults] = useState(null)
-  const [request, setRequest] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10000)])
-
-    Promise.all([
-      checkService('/api/health', signal),
-      checkService('/api/health/database', signal),
-    ]).then(([api, sql]) => {
-      if (!controller.signal.aborted) {
-        setResults({ api, database: sql?.database })
-      }
-    })
-
-    return () => controller.abort()
-  }, [request])
-
-  function refresh() {
-    setResults(null)
-    setRequest(value => value + 1)
-  }
-
-  return { results, refresh }
+function currentSection() {
+  return sections.find(item => '#' + item.id === window.location.hash) ?? sections[0]
 }
 
 function App() {
-  const { results, refresh } = useHealth()
+  const [section, setSection] = useState(currentSection)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [section, setSection] = useState(null)
-  const dialog = useRef(null)
+  const [orderId, setOrderId] = useState(null)
+  const [revision, setRevision] = useState(0)
 
-  let message = 'Журнал заказ-нарядов пока не подключён к серверу.'
-  if (results && !results.api) {
-    message = 'Нет связи с сервером. Попробуйте обновить данные позже.'
-  } else if (results && results.database?.status !== 'connected') {
-    message = 'База данных недоступна. Попробуйте обновить данные позже.'
-  }
-
-  function openSection(item) {
-    setSection(item)
-    setMenuOpen(false)
-    dialog.current.showModal()
-  }
+  useEffect(() => {
+    function navigate() {
+      setSection(currentSection())
+      setOrderId(null)
+      setMenuOpen(false)
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
 
   return (
     <>
       <aside className="sidebar">
-        <a className="brand" href="./" aria-label="СТО Автосервис">
+        <a className="brand" href="#overview" onClick={() => setMenuOpen(false)}>
           <strong>СТО</strong> Автосервис
         </a>
         <button className="menu-toggle" type="button" aria-controls="sections"
@@ -103,11 +90,11 @@ function App() {
           <Icon name={menuOpen ? 'close' : 'menu'} />Меню
         </button>
         <nav id="sections" className={menuOpen ? 'open' : ''} aria-label="Разделы">
-          <a href="./" aria-current="page"><Icon name="overview" />Обзор</a>
           {sections.map(item => (
-            <button type="button" key={item.title} onClick={() => openSection(item)}>
+            <a key={item.id} href={'#' + item.id} onClick={() => setMenuOpen(false)}
+              aria-current={section.id === item.id ? 'page' : undefined}>
               <Icon name={item.icon} />{item.title}
-            </button>
+            </a>
           ))}
         </nav>
         <div className="profile"><Icon name="user" size={23} />Администратор</div>
@@ -115,30 +102,16 @@ function App() {
 
       <main>
         <header className="topbar">
-          <h1><strong>Обзор</strong> автосервиса</h1>
-          <button type="button" onClick={refresh} disabled={!results} aria-label="Обновить данные">
-            <Icon name="refresh" />
-            <span>{results ? 'Обновить данные' : 'Обновляем…'}</span>
+          <h1><strong>{section.title}</strong>{section.id === 'overview' && ' автосервиса'}</h1>
+          <button type="button" onClick={() => setRevision(value => value + 1)} aria-label="Обновить данные">
+            <Icon name="refresh" /><span>Обновить данные</span>
           </button>
         </header>
-
-        <section aria-labelledby="orders-title">
-          <h2 id="orders-title">Последние <strong>заказ-наряды</strong></h2>
-          <div className="orders-empty" role="status">
-            <Icon name="orders" size={28} />
-            <span>{message}</span>
-          </div>
-        </section>
+        {section.id === 'reports' ? <Reports revision={revision} onOrder={setOrderId} />
+          : <Page key={section.id} section={section} revision={revision} onOrder={setOrderId} />}
       </main>
 
-      <dialog ref={dialog} aria-labelledby="section-name">
-        <button type="button" aria-label="Закрыть" onClick={() => dialog.current.close()}>
-          <Icon name="close" size={24} />
-        </button>
-        {section?.image && <img src={section.image} alt="" />}
-        <h2 id="section-name">{section?.title}</h2>
-        <p>{section?.message}</p>
-      </dialog>
+      {orderId && <OrderDialog id={orderId} onClose={() => setOrderId(null)} />}
     </>
   )
 }

@@ -3,6 +3,7 @@ import express from 'express';
 import { env } from './config/env.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { notFoundHandler } from './middleware/not-found.js';
+import { catalogRouter } from './routes/catalog.routes.js';
 import { healthRouter } from './routes/health.routes.js';
 import { ordersRouter } from './routes/orders.routes.js';
 
@@ -18,6 +19,7 @@ app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/health', healthRouter);
 app.use('/api/orders', ordersRouter);
+app.use('/api', catalogRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

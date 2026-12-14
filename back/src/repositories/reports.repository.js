@@ -1,0 +1,16 @@
+import sql from 'mssql';
+import { getDatabasePool } from '../config/database.js';
+
+export async function executeReport(procedure, params) {
+  const pool = await getDatabasePool();
+  const request = pool.request();
+  if (params.year) request.input('Год', sql.Int, params.year);
+  if (params.from) {
+    request.input('Дата_начала', sql.Date, params.from);
+    request.input('Дата_окончания', sql.Date, params.to);
+  }
+  if (params.sort) request.input('Сортировка', sql.NVarChar(20), params.sort);
+
+  const result = await request.execute('dbo.' + procedure);
+  return result.recordset;
+}
