@@ -5,12 +5,12 @@ import { options, addVehicle, openOrder } from '../repositories/intake.repositor
 
 export const intakeRouter = Router();
 
-function number(value) {
+export function number(value) {
   if (!['number', 'string'].includes(typeof value) || !/^\d+$/.test(value) || +value > 2147483647) invalid();
   return Number(value);
 }
 
-function date(value) {
+export function date(value) {
   if (value == null || value === '') return null;
   const parsed = new Date(field(value, 10) + 'T00:00:00Z');
   if (isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) invalid('Проверьте дату.');
@@ -33,18 +33,21 @@ function order(data) {
   });
 }
 
-intakeRouter.use(allow('intake'));
-intakeRouter.get('/intake/options', async (_req, res) => res.json(await options()));
+intakeRouter.get('/requests/options', allow('apply'), async (req, res) => res.json(await options(req.user.clientId)));
+intakeRouter.get('/intake/options', allow('intake'), async (_req, res) => res.json(await options()));
 
-intakeRouter.post('/clients', async (req, res) => {
+intakeRouter.post('/clients', allow('intake'), async (req, res) => {
   const { id } = await createClient(req.body);
   res.status(201).json({ id });
 });
 
 for (const [path, create] of Object.entries({ vehicles: vehicle, orders: order })) {
   intakeRouter.post('/' + path, async (req, res) => {
+    const personal = path === 'vehicles' && req.user.rights.includes('apply');
+    if (!personal && !req.user.rights.includes('intake')) return res.status(403).json({ error: 'Нет доступа.' });
     if (!req.is('application/json') || !req.body) invalid();
     try {
+      if (personal) req.body.client = req.user.clientId;
       if (path === 'orders' && req.user.role === 'Мастер-приёмщик') req.body.advisor = req.user.id;
       res.status(201).json(await create(req.body));
     } catch (error) {

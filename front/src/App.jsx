@@ -1,3 +1,4 @@
+import { Requests } from './Requests'
 import { Session } from './Session'
 import { useEffect, useState } from 'react'
 import { useData } from './api'
@@ -9,6 +10,7 @@ import './App.css'
 
 const sections = [
   { id: 'overview', icon: 'overview', title: 'Обзор' },
+  { id: 'requests', icon: 'requests', title: 'Заявки' },
   { id: 'orders', icon: 'orders', title: 'Заказ-наряды' },
   { id: 'clients', icon: 'clients', title: 'Клиенты' },
   { id: 'vehicles', icon: 'car', title: 'Автомобили' },
@@ -19,6 +21,7 @@ const sections = [
 ]
 
 const icons = {
+  requests: <path d="M3 5h18v15H3zM7 3v4m10-4v4M3 10h18M8 15h8m-4-3v6" />,
   works: <path d="M14 4a6 6 0 0 0-3 7l-8 8a2 2 0 0 0 3 3l8-8a6 6 0 0 0 7-8l-4 4-3-3 4-4a6 6 0 0 0-4 1Z"/>,
   reports: <path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/>,
   overview: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />,
@@ -53,10 +56,12 @@ function Page({ section, revision, onOrder, user }) {
   }
   return (
     <section aria-label={section.title}>
-      {!overview && user.rights.includes('intake') && <Intake user={user} path={path} onSaved={created} />}
+      {!overview && (user.rights.includes('intake') || (path === 'vehicles' && user.rights.includes('apply'))) && <Intake user={user} path={path} onSaved={created} />}
       {saved && <p className="success" role="status">
         {{ clients: 'Клиент зарегистрирован. Код', vehicles: 'Добавлен автомобиль', orders: 'Создан заказ-наряд №' }[path]} {saved}
       </p>}
+      {path === 'vehicles' && user.rights.includes('apply') && data?.items.length > 0 &&
+        <a className="next-action" href="#requests">Подать заявку на ремонт →</a>}
       {section.tabs && <div className="tabs">
         {section.tabs.map(([key, title]) =>
           <button key={key} aria-pressed={path === key} onClick={() => setPath(key)}>{title}</button>)}
@@ -123,7 +128,8 @@ function Workspace({ user, logout }) {
             <Icon name="refresh" /><span>Обновить данные</span>
           </button>
         </header>
-        {section.id === 'reports' ? <Reports revision={revision} onOrder={setOrderId} />
+        {section.id === 'requests' ? <Requests user={user} revision={revision} onOrder={setOrderId} />
+          : section.id === 'reports' ? <Reports revision={revision} onOrder={setOrderId} />
           : <Page user={user} key={section.id} section={section} revision={revision} onOrder={setOrderId} />}
       </main>
 

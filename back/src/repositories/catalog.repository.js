@@ -12,6 +12,7 @@ const queries = {
     select [Гос_номер], concat_ws(N' ', [Марка], [Модель]) as [Автомобиль],
       [Год_выпуска] as [Год], [Владелец], [Пробег_последний] as [Пробег_км], [Цвет]
     from dbo.[V_ТРАНСПОРТНЫЕ_СРЕДСТВА]
+    where (@owner is null or [FK_ID_клиента] = @owner)
     order by [Марка], [Модель], [Гос_номер]`,
   stock: `
     select s.[Артикул], s.[Наименование] as [Запчасть], s.[Количество_в_наличии] as [Остаток],
@@ -43,8 +44,10 @@ const queries = {
 
 export const catalogs = Object.keys(queries);
 
-export async function findCatalog(name) {
+export async function findCatalog(name, owner) {
   const pool = await getDatabasePool();
-  const result = await pool.request().query(queries[name]);
+  const request = pool.request();
+  if (name === 'vehicles') request.input('owner', owner ?? null);
+  const result = await request.query(queries[name]);
   return result.recordset;
 }

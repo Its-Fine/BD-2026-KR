@@ -7,8 +7,8 @@ export const catalogRouter = Router();
 
 for (const name of catalogs) {
   const right = { debts: 'payments', movements: 'stock' }[name] ?? name;
-  catalogRouter.get('/' + name, allow(right), async (_request, response) => {
-    response.json({ items: await findCatalog(name) });
+  catalogRouter.get('/' + name, allow(right), async (request, response) => {
+    response.json({ items: await findCatalog(name, request.user.clientId) });
   });
 }
 

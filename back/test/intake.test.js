@@ -57,7 +57,7 @@ if (process.env.TEST_INTAKE === '1') test('Саморегистрация, пр�
     const check = await db.request().query('select db_name() as db');
     assert.equal(check.recordset[0].db, name);
     for (const script of ['01_create_tables', '02_insert_dictionaries', '04_views',
-      '05_procedures', '06_triggers', '03_insert_test_data']) {
+      '05_procedures', '06_triggers', '03_insert_test_data', '09_repair_requests', '09_repair_requests']) {
       const file = new URL('../../database/' + script + '.sql', import.meta.url);
       const source = (await readFile(file, 'utf8')).replaceAll('[BD-2026-KR]', '[' + name + ']');
       for (const batch of source.split(/^\s*go\s*$/im)) {
@@ -79,7 +79,7 @@ if (process.env.TEST_INTAKE === '1') test('Саморегистрация, пр�
     const self = sessionFetch(registered.headers.get('set-cookie').split(';')[0]);
     const profile = await (await self(url + 'me')).json();
     assert.equal(profile.role, 'Клиент');
-    assert.deepEqual(profile.rights, ['orders']);
+    assert.deepEqual(profile.rights, ['orders', 'vehicles', 'requests', 'apply']);
     assert.deepEqual((await (await self(url + 'orders')).json()).items, []);
     assert.equal((await self(url + 'clients')).status, 403);
     assert.equal((await self(url + 'intake/options')).status, 403);
@@ -107,11 +107,52 @@ if (process.env.TEST_INTAKE === '1') test('Саморегистрация, пр�
     const car = { client: id, model: opts.models[0].id, body: opts.bodies[0].id,
       classId: opts.classes[0].id, plate: 'Х991ХХ99', vin: 'TEST1234567891234', year: 2020, mileage: 100 };
     await post(url, 'vehicles', { ...car, vin: 'invalid' }, 400);
-    await post(url, 'vehicles', car, 201);
+    const staff = fetch;
+    const second = sessionFetch(company.headers.get('set-cookie').split(';')[0]);
+    fetch = self;
+    const choices = await (await self(url + 'requests/options')).json();
+    assert.equal(choices.clients, undefined);
+    assert.deepEqual(choices.vehicles, []);
+    await post(url, 'vehicles', { ...car, client: 1 }, 201);
+    assert.equal((await (await self(url + 'vehicles')).json()).items.length, 1);
+    assert.equal((await (await second(url + 'vehicles')).json()).items.length, 0);
+    fetch = staff;
     const order = { client: id, plate: car.plate, advisor: opts.advisors[0].id, shop: opts.shops[0].id,
       repair: opts.repairs[0].id, reason: opts.reasons[0].id, payment: opts.payments[0].id, mileage: 123 };
     await post(url, 'orders', { ...order, mileage: 50 }, 400);
-    const orderId = await post(url, 'orders', order, 201);
+    const application = { ...order, description: 'Проверка подвески', client: 1 };
+    fetch = second;
+    await post(url, 'requests', application, 404);
+    fetch = self;
+    await post(url, 'orders', order, 403);
+    await post(url, 'requests', { ...application, preferred: '2000-01-01' }, 400);
+    const cancelled = await post(url, 'requests', application, 201);
+    fetch = second;
+    await post(url, 'requests/' + cancelled + '/cancel', {}, 409);
+    assert.deepEqual((await (await second(url + 'requests')).json()).items, []);
+    fetch = self;
+    await post(url, 'requests/' + cancelled + '/cancel', {}, 204);
+    const rejected = await post(url, 'requests', application, 201);
+    const requestId = await post(url, 'requests', application, 201);
+    const accept = 'requests/' + requestId + '/accept';
+    await post(url, accept, order, 403);
+    fetch = await staffFetch('Мастер-приёмщик');
+    await post(url, 'requests/' + rejected + '/reject', { note: 'Нет мест' }, 204);
+    await post(url, 'requests/' + cancelled + '/accept', order, 409);
+    await post(url, accept, { ...order, mileage: 1 }, 400);
+    const responses = await Promise.all([1, 2].map(() => fetch(url + accept, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...order, client: 1, advisor: 0, plate: 'invalid' }),
+    })));
+    assert.deepEqual(responses.map(r => r.status).sort(), [201, 409]);
+    const orderId = (await responses.find(r => r.status === 201).json()).id;
+    const list = (await (await self(url + 'requests')).json()).items;
+    assert.deepEqual(list.map(r => r.status), ['Принята', 'Отклонена', 'Отменена']);
+    assert.equal(list[0].orderId, orderId);
+    assert.equal(list[1].rejection, 'Нет мест');
+    fetch = self;
+    await post(url, 'requests/' + requestId + '/cancel', {}, 409);
+    fetch = staff;
     assert.equal((await self(url + 'orders/' + orderId)).status, 200);
     const detail = await (await fetch(url + 'orders/' + orderId)).json();
     assert.equal(detail.status, 'Открыт');
@@ -154,6 +195,8 @@ if (process.env.TEST_INTAKE === '1') test('Саморегистрация, пр�
     const done = await (await fetch(url + path)).json();
     assert.equal(done.payment.status, 'Оплачено');
     assert.equal(done.status, 'Закрыт');
+    assert.equal((await (await self(url + 'requests')).json()).items[0].orderStatus, 'Закрыт');
+    assert.equal((await (await self(url + path)).json()).payment.status, 'Оплачено');
   } finally {
     await closeDatabasePool();
     const pool = await getDatabasePool();

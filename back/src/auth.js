@@ -4,7 +4,7 @@ import { createClient } from './services/clients.js';
 import { Router } from 'express';
 import { getDatabasePool } from './config/database.js';
 
-const intake = ['orders', 'clients', 'vehicles', 'works', 'stock', 'intake', 'work', 'part', 'finalize', 'close'];
+const intake = ['requests', 'orders', 'clients', 'vehicles', 'works', 'stock', 'intake', 'work', 'part', 'finalize', 'close'];
 const finance = ['orders', 'payments', 'pay', 'reports'];
 const permissions = new Map([
   ['Администратор', [...new Set([...intake, ...finance])]],
@@ -13,7 +13,7 @@ const permissions = new Map([
   ['Бухгалтер', finance],
   ['Автомеханик', ['orders', 'works', 'work']],
   ['Кладовщик', ['orders', 'stock', 'part']],
-  ['Клиент', ['orders']],
+  ['Клиент', ['orders', 'vehicles', 'requests', 'apply']],
 ]);
 
 const sessions = new Map();

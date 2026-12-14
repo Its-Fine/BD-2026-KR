@@ -31,8 +31,11 @@ export function Orders({ rows, onOrder }) {
 export function Overview({ items, onOrder, personal }) {
   if (personal && !items.length) return <div className="notice">
     <h2>Мои <strong>заказ-наряды</strong></h2>
-    <p>Пока заказов нет. При обращении в СТО назовите телефон, указанный при регистрации.
-      После оформления заказа здесь появятся работы, запчасти и сведения об оплате.</p>
+    <p>Добавьте автомобиль и отправьте заявку. Когда мастер примет машину, здесь появится заказ с работами, запчастями и оплатой.</p>
+    <div className="order-buttons">
+      <a className="primary" href="#vehicles">Мои автомобили</a>
+      <a className="secondary" href="#requests">Заявки на ремонт</a>
+    </div>
   </div>
   const counts = Object.groupBy(items, item => item.status)
   return (

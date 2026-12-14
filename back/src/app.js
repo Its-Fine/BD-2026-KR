@@ -1,3 +1,4 @@
+import { requests } from './routes/requests.js';
 import { auth, allow } from './auth.js';
 import { actions } from './routes/actions.js';
 import cors from 'cors';
@@ -25,6 +26,7 @@ app.use('/api', auth);
 app.use('/api/orders', allow('orders'), actions, ordersRouter);
 app.use('/api', catalogRouter);
 app.use('/api', intakeRouter);
+app.use('/api/requests', allow('requests'), requests);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

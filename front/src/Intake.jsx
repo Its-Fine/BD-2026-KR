@@ -11,7 +11,7 @@ function Field({ name, label, optional, ...props }) {
   return <label>{label}<input required={!optional} name={name} {...props} /></label>
 }
 
-function Choice({ name, label, items, ...props }) {
+export function Choice({ name, label, items, ...props }) {
   return (
     <label>{label}
       <select required name={name} defaultValue="" {...props}>
@@ -51,7 +51,7 @@ export function Client({ self = false }) {
 
 function Vehicle({ data }) {
   return <>
-    <Choice name="client" label="Владелец" items={data.clients} />
+    {data.clients && <Choice name="client" label="Владелец" items={data.clients} />}
     <Choice name="model" label="Марка и модель" items={data.models} />
     <Field name="plate" label="Госномер (кириллица)" placeholder="А123ВС77" maxLength={9} />
     <Field name="vin" label="VIN" minLength={17} maxLength={17} placeholder="17 символов" />
@@ -86,7 +86,7 @@ function Order({ data, user }) {
 }
 
 function VehicleOrOrder({ path, user }) {
-  const { data, error } = useData('intake/options', 0)
+  const { data, error } = useData(user.rights.includes('apply') ? 'requests/options' : 'intake/options', 0)
   if (error) return <p role="alert">{error}</p>
   if (!data) return <p role="status">Загружаем справочники…</p>
   return path === 'vehicles' ? <Vehicle data={data} /> : <Order user={user} data={data} />
@@ -107,7 +107,7 @@ export function Intake({ path, onSaved, user }) {
     event.preventDefault()
     if (busy) return
     const values = Object.fromEntries(new FormData(event.currentTarget))
-    if (!values.client && path !== 'clients') return
+    if (path !== 'clients' && !values.client && !values.model) return
     setBusy(true)
     setError('')
     try {

@@ -296,3 +296,19 @@ body:has(.login) { padding: 0; }
 .login .switch:hover b { color: #555; }
 .signup h1 { font-size: clamp(1.6rem, 5vw, 2rem); }
 .signup .intake > label:has(input[name=address], input[name=login]) { grid-column: 1 / -1; }
+.next-action { display: inline-block; margin: 0 0 16px 16px; font-size: .9rem; font-weight: 600; text-decoration: underline; }
+.requests .notice { margin-bottom: 18px; overflow-wrap: anywhere; }
+.requests article header { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+.requests article header strong { font-size: .875rem; color: #58585d; }
+.requests article h3 { margin: 15px 0 8px; }
+.requests article p { margin: 6px 0; }
+.requests article .description { white-space: pre-wrap; margin-bottom: 14px; }
+.requests article .order-buttons, .requests article .text-button, .request-form { margin-top: 18px; }
+.requests .status[data-state="Новая"]::before { background: #4474be; }
+.requests .status[data-state="Принята"]::before { background: #219563; }
+.requests .status[data-state="Отклонена"]::before { background: #ae4028; }
+.request-form textarea { width: 100%; resize: vertical; font: inherit; border: 1px solid #d5d5da; border-radius: 9px; padding: 12px; }
+@media (max-width: 640px) {
+  .next-action { margin-left: 0; }
+  .requests .notice { padding: 16px; }
+}
