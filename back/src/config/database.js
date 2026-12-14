@@ -20,9 +20,9 @@ const databaseConfig = {
 
 let poolPromise;
 
-export function getDatabasePool() {
+export function getDatabasePool(database = databaseConfig.database) {
   if (!poolPromise) {
-    const pool = new sql.ConnectionPool(databaseConfig);
+    const pool = new sql.ConnectionPool({ ...databaseConfig, database });
 
     pool.on('error', (error) => {
       console.error('SQL Server connection pool error:', error.message);

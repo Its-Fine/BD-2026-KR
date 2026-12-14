@@ -145,6 +145,16 @@ input, select, .primary, .secondary {
 input[type=search] { width: min(100%, 360px); }
 select { cursor: pointer; }
 .primary { background: #141414; color: white; border-color: #141414; }
+.primary:hover { background: #353535; }
+.create { margin-bottom: 16px; }
+.success { margin: 0 0 16px; color: #176444; font-weight: 550; }
+.intake { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: end; }
+.intake .wide { grid-column: 1 / -1; }
+.intake select, .intake input { width: 100%; }
+.intake:has(p[role]) button { display: none; }
+@media (max-width: 600px) {
+  .intake { grid-template-columns: minmax(0, 1fr); }
+}
 .secondary:hover:not(:disabled) { background: #ededf0; }
 .secondary:disabled { opacity: .45; cursor: default; }
 label { display: grid; gap: 6px; font-size: .875rem; font-weight: 550; min-width: 0; }

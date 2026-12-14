@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useData } from './api'
 import { OrderDialog, Overview } from './Orders'
 import { Registry } from './Registry'
+import { Intake } from './Intake'
 import { Reports } from './Reports'
 import './App.css'
 
@@ -43,9 +44,18 @@ function Icon({ name, size = 20 }) {
 function Page({ section, revision, onOrder }) {
   const overview = section.id === 'overview'
   const [path, setPath] = useState(overview ? 'orders' : section.id)
-  const { data, loading, error } = useData(path, revision)
+  const [saved, setSaved] = useState(null)
+  const { data, loading, error } = useData(path, revision + ':' + saved)
+  function created(id) {
+    setSaved(id)
+    if (path === 'orders') onOrder(id)
+  }
   return (
     <section aria-label={section.title}>
+      {!overview && <Intake path={path} onSaved={created} />}
+      {saved && <p className="success" role="status">
+        {{ clients: 'Клиент зарегистрирован. Код', vehicles: 'Добавлен автомобиль', orders: 'Создан заказ-наряд №' }[path]} {saved}
+      </p>}
       {section.tabs && <div className="tabs">
         {section.tabs.map(([key, title]) =>
           <button key={key} aria-pressed={path === key} onClick={() => setPath(key)}>{title}</button>)}
@@ -53,7 +63,7 @@ function Page({ section, revision, onOrder }) {
       {loading && <p role="status">Загружаем данные…</p>}
       {error && <p role="alert">{error} Нажмите «Обновить данные», чтобы повторить.</p>}
       {data && (overview ? <Overview items={data.items} onOrder={onOrder} />
-        : <Registry key={path} items={data.items} orders={path === 'orders'} onOrder={onOrder} />)}
+        : <Registry key={path + saved} items={data.items} orders={path === 'orders'} onOrder={onOrder} />)}
     </section>
   )
 }
