@@ -42,7 +42,12 @@ test('Количество записей в каждом разделе сов�
       (select count(*) from dbo.[V_ЗАДОЛЖЕННОСТЬ]) as [debts];
   `);
   for (const [path, count] of Object.entries(result.recordset[0])) {
-    assert.equal((await getItems(path)).length, count, path);
+    const role = ['stock', 'movements'].includes(path) ? 'Кладовщик'
+      : ['payments', 'debts'].includes(path) ? 'Бухгалтер' : 'Приёмщик заказов';
+    const read = await staffFetch(role);
+    const response = await read(url + path);
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).items.length, count, path);
   }
 });
 

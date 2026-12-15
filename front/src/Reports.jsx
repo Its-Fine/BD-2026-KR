@@ -62,14 +62,15 @@ function Report({ report, revision, onOrder }) {
   )
 }
 
-export function Reports({ revision, onOrder }) {
-  const [selected, setSelected] = useState(reports[0][0])
-  const report = reports.find(([name]) => name === selected)
+export function Reports({ revision, onOrder, allowed }) {
+  const available = reports.filter(([name]) => allowed.includes('*') || allowed.includes(name))
+  const [selected, setSelected] = useState(available[0][0])
+  const report = available.find(([name]) => name === selected)
   return (
     <section className="reports">
       <label>Вид отчёта
         <select value={selected} onChange={event => setSelected(event.target.value)}>
-          {reports.map(([name, title]) => <option value={name} key={name}>{title}</option>)}
+          {available.map(([name, title]) => <option value={name} key={name}>{title}</option>)}
         </select>
       </label>
       <Report key={selected} report={report} revision={revision} onOrder={onOrder} />

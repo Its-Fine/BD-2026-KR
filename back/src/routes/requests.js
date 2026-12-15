@@ -31,53 +31,26 @@ requests.get('/', async (req, res) => {
   res.json({ items: result.recordset });
 });
 
-requests.post('/', allow('apply'), async (req, res) => {
-  const data = req.body ?? {};
-  const pool = await getDatabasePool();
-  const result = await pool.request()
-    .input('owner', sql.Int, req.user.clientId)
-    .input('plate', sql.NVarChar(9), field(data.plate, 9))
-    .input('shop', sql.Int, number(data.shop))
-    .input('reason', sql.Int, number(data.reason))
-    .input('payment', sql.Int, number(data.payment))
-    .input('preferred', sql.Date, date(data.preferred))
-    .input('description', sql.NVarChar(1000), field(data.description, 1000))
-    .query(`
-      insert dbo.[ЗАЯВКА_НА_РЕМОНТ] ([FK_ID_клиента], [FK_Гос_номер], [FK_ID_организации],
-        [FK_ID_причины], [FK_ID_способа_оплаты], [Желаемая_дата], [Описание])
-      output inserted.[ID_заявки] as id
-      select @owner, [Гос_номер], @shop, @reason, @payment, @preferred, @description
-      from dbo.[ТРАНСПОРТНОЕ_СРЕДСТВО] where [Гос_номер] = @plate and [FK_ID_клиента] = @owner;
-    `);
-  if (!result.recordset.length) return res.status(404).json({ error: 'Автомобиль не найден.' });
-  res.status(201).json(result.recordset[0]);
-});
-
-for (const action of ['cancel', 'reject']) {
-  const cancel = action === 'cancel';
-  requests.post('/:id/' + action, allow(cancel ? 'apply' : 'intake'), async (req, res) => {
+requests.post('/:id/reject', allow('intake'), async (req, res) => {
     const pool = await getDatabasePool();
     const result = await pool.request()
       .input('id', sql.Int, number(req.params.id))
-      .input('owner', sql.Int, cancel ? req.user.clientId : null)
-      .input('status', sql.NVarChar(20), cancel ? 'Отменена' : 'Отклонена')
-      .input('note', sql.NVarChar(500), cancel ? null : field(req.body?.note, 500))
+      .input('note', sql.NVarChar(500), field(req.body?.note, 500))
       .query(`
-        update dbo.[ЗАЯВКА_НА_РЕМОНТ] set [Статус] = @status, [Причина_отказа] = @note
+        update dbo.[ЗАЯВКА_НА_РЕМОНТ] set [Статус] = N'Отклонена', [Причина_отказа] = @note
         output inserted.[ID_заявки] as id
-        where [ID_заявки] = @id and [Статус] = N'Новая' and (@owner is null or [FK_ID_клиента] = @owner);
+        where [ID_заявки] = @id and [Статус] = N'Новая';
       `);
     if (!result.recordset.length) return res.status(409).json({ error: 'Заявка уже обработана или не найдена.' });
     res.sendStatus(204);
-  });
-}
+});
 
 requests.post('/:id/accept', allow('intake'), async (req, res) => {
   const data = req.body ?? {};
   const pool = await getDatabasePool();
   const result = await pool.request()
     .input('Заявка', sql.Int, number(req.params.id))
-    .input('Принимающий', sql.Int, req.user.role === 'Мастер-приёмщик' ? req.user.id : number(data.advisor))
+    .input('Принимающий', sql.Int, req.user.id)
     .input('Вид_ремонта', sql.Int, number(data.repair))
     .input('Пробег', sql.Int, number(data.mileage))
     .input('Плановая_дата_закрытия', sql.Date, date(data.planned))

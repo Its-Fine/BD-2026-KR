@@ -17,7 +17,7 @@ export async function options(owner = null) {
     select p.[ID_пользователя] as id, concat_ws(N' ', p.[Фамилия], p.[Имя], p.[Отчество]) as label
     from dbo.[ПОЛЬЗОВАТЕЛЬ] p join dbo.[КАТЕГОРИЯ_ПОЛЬЗОВАТЕЛЯ] k
       on p.[FK_ID_категории] = k.[ID_категории]
-    where @owner is null and k.[Наименование] = N'Мастер-приёмщик' and p.[Статус_учётной_записи] = N'Активна';
+    where @owner is null and k.[Наименование] = N'Приёмщик заказов' and p.[Статус_учётной_записи] = N'Активна';
     select [ID_организации] as id, concat([Название], N' · ', [Адрес]) as label from dbo.[ОРГАНИЗАЦИЯ_СТО];
     select [ID_вида_ремонта] as id, [Наименование] as label from dbo.[ВИД_РЕМОНТА];
     select [ID_причины] as id, [Наименование_причины] as label from dbo.[ПРИЧИНА_ОБРАЩЕНИЯ];
@@ -38,7 +38,7 @@ export async function registerClient(client) {
       begin transaction;
       insert dbo.[ПОЛЬЗОВАТЕЛЬ] ([FK_ID_категории], [Фамилия], [Имя], [Отчество],
         [Телефон], [Логин], [Пароль_хэш], [Статус_учётной_записи], [Дата_регистрации])
-      values ((select [ID_категории] from dbo.[КАТЕГОРИЯ_ПОЛЬЗОВАТЕЛЯ] where [Наименование] = N'Клиент'),
+      values ((select [ID_категории] from dbo.[КАТЕГОРИЯ_ПОЛЬЗОВАТЕЛЯ] where [Наименование] = N'Заказчик'),
         @surname, @firstName, @middleName, @phone, @login, @hash, N'Активна', cast(getdate() as date));
       declare @uid int = scope_identity();
       insert dbo.[КЛИЕНТ] ([FK_ID_пользователя], [Тип_клиента], [Наименование_организации],

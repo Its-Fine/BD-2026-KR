@@ -33,7 +33,6 @@ function order(data) {
   });
 }
 
-intakeRouter.get('/requests/options', allow('apply'), async (req, res) => res.json(await options(req.user.clientId)));
 intakeRouter.get('/intake/options', allow('intake'), async (_req, res) => res.json(await options()));
 
 intakeRouter.post('/clients', allow('intake'), async (req, res) => {
@@ -43,12 +42,10 @@ intakeRouter.post('/clients', allow('intake'), async (req, res) => {
 
 for (const [path, create] of Object.entries({ vehicles: vehicle, orders: order })) {
   intakeRouter.post('/' + path, async (req, res) => {
-    const personal = path === 'vehicles' && req.user.rights.includes('apply');
-    if (!personal && !req.user.rights.includes('intake')) return res.status(403).json({ error: 'Нет доступа.' });
+    if (!req.user.rights.includes('intake')) return res.status(403).json({ error: 'Нет доступа.' });
     if (!req.is('application/json') || !req.body) invalid();
     try {
-      if (personal) req.body.client = req.user.clientId;
-      if (path === 'orders' && req.user.role === 'Мастер-приёмщик') req.body.advisor = req.user.id;
+      if (path === 'orders') req.body.advisor = req.user.id;
       res.status(201).json(await create(req.body));
     } catch (error) {
       if (error.statusCode === 400) throw error;

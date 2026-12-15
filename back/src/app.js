@@ -1,3 +1,5 @@
+import { accounts } from './routes/accounts.js';
+import { inventory } from './routes/inventory.js';
 import { requests } from './routes/requests.js';
 import { auth, allow } from './auth.js';
 import { actions } from './routes/actions.js';
@@ -23,6 +25,8 @@ app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/health', healthRouter);
 app.use('/api', auth);
+app.use('/api/accounts', allow('accounts'), accounts);
+app.use('/api/inventory', allow('inventory'), inventory);
 app.use('/api/orders', allow('orders'), actions, ordersRouter);
 app.use('/api', catalogRouter);
 app.use('/api', intakeRouter);

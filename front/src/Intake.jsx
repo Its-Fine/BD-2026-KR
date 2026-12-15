@@ -22,7 +22,7 @@ export function Choice({ name, label, items, ...props }) {
   )
 }
 
-export function Client({ self = false }) {
+export function Client() {
   const [legal, setLegal] = useState(false)
   return <>
     <label className="wide">Тип клиента
@@ -44,7 +44,6 @@ export function Client({ self = false }) {
     <Field name="login" label="Логин" autoComplete="username" maxLength={100} />
     <Field name="password" label="Пароль" type="password" autoComplete="new-password"
       minLength={12} maxLength={128} placeholder="От 12 символов" />
-    {self && <Field name="confirm" label="Повторите пароль" type="password" autoComplete="new-password" maxLength={128} />}
   </>
 }
 
@@ -62,7 +61,7 @@ function Vehicle({ data }) {
   </>
 }
 
-function Order({ data, user }) {
+function Order({ data }) {
   const [owner, setOwner] = useState('')
   const [plate, setPlate] = useState('')
   const vehicles = data.vehicles.filter(item => String(item.owner) === owner)
@@ -74,7 +73,6 @@ function Order({ data, user }) {
       onChange={event => setPlate(event.target.value)} />
     {owner && !vehicles.length && <small className="wide">У клиента нет автомобилей.</small>}
     <Field key={'car-' + owner + plate} name="mileage" type="number" label="Пробег при приёме, км" defaultValue={car?.mileage} min="0" />
-    <Choice name="advisor" label="Мастер-приёмщик" items={user.role === 'Мастер-приёмщик' ? data.advisors.filter(item => item.id === user.id) : data.advisors} />
     <Choice name="shop" label="СТО" items={data.shops} />
     <Choice name="repair" label="Вид ремонта" items={data.repairs} />
     <Choice name="reason" label="Причина обращения" items={data.reasons} />
@@ -84,14 +82,14 @@ function Order({ data, user }) {
   </>
 }
 
-function VehicleOrOrder({ path, user }) {
-  const { data, error } = useData(user.rights.includes('apply') ? 'requests/options' : 'intake/options', 0)
+function VehicleOrOrder({ path }) {
+  const { data, error } = useData('intake/options', 0)
   if (error) return <p role="alert">{error}</p>
   if (!data) return <p role="status">Загружаем справочники…</p>
-  return path === 'vehicles' ? <Vehicle data={data} /> : <Order user={user} data={data} />
+  return path === 'vehicles' ? <Vehicle data={data} /> : <Order data={data} />
 }
 
-export function Intake({ path, onSaved, user }) {
+export function Intake({ path, onSaved }) {
   const dialog = useRef(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -133,7 +131,7 @@ export function Intake({ path, onSaved, user }) {
         <button className="secondary" disabled={busy} onClick={() => setOpen(false)}>Отмена</button>
       </div>
       <form className="intake" onSubmit={save}>
-        {path === 'clients' ? <Client /> : <VehicleOrOrder user={user} path={path} />}
+        {path === 'clients' ? <Client /> : <VehicleOrOrder path={path} />}
         {error && <div role="alert" className="wide">{error}</div>}
         <button className="primary wide" disabled={busy}>{busy ? 'Сохранение…' : submit}</button>
       </form>

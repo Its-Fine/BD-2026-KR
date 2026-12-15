@@ -2,14 +2,23 @@ import { useState } from 'react'
 import { apiFetch, useData } from './api'
 import { money } from './format'
 
-function Choice({ label, name, items, optional = false }) {
-  return <label>{label}<select name={name} defaultValue="" required={!optional}>
+function Choice({ label, name, items, optional = false, initial = "" }) {
+  return <label>{label}<select name={name} defaultValue={initial} required={!optional}>
     <option value="">{optional ? 'Нет' : 'Выберите…'}</option>
     {items.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
   </select></label>
 }
 
-function LineFields({ action, user }) {
+function EditFields({ order }) {
+  const { data, error } = useData('intake/options', 0)
+  if (!data) return <p role="status">{error ?? 'Загрузка…'}</p>
+  return [['reason', 'Причина обращения', data.reasons, order.reason],
+    ['repair', 'Вид ремонта', data.repairs, order.repairType],
+    ['payment', 'Способ оплаты', data.payments, order.paymentMethod]].map(([name, label, items, value]) =>
+    <Choice key={name} name={name} label={label} items={items} initial={items.find(i => i.label === value)?.id} />)
+}
+
+function LineFields({ action }) {
   const { data, error } = useData('orders/options/' + action, 0)
   const [source, setSource] = useState('СТО')
   if (!data) return <p role="status">{error ?? 'Загрузка…'}</p>
@@ -17,7 +26,7 @@ function LineFields({ action, user }) {
   return <>
     <Choice label={work ? 'Работа' : 'Запчасть'} name="code" items={data.items} />
     {work ? <>
-      {user.role !== 'Автомеханик' && <Choice label="Исполнитель" name="mechanic" items={data.mechanics} />}
+      <Choice label="Исполнитель" name="mechanic" items={data.mechanics} />
       <label>Нормо-часы<input type="number" step="0.01" min="0.01" max="999999.99" required name="hours" /></label>
       <Choice label="Надбавка" name="extra" items={data.extras} optional />
     </> : <>
@@ -31,6 +40,7 @@ function LineFields({ action, user }) {
 }
 
 const labels = {
+  complete: 'Отметить выполнение', editOrder: 'Изменить заказ',
   work: 'Добавить работу', part: 'Добавить запчасть', finalize: 'Оформить заказ',
   pay: 'Записать оплату', close: 'Закрыть заказ',
 }
@@ -40,9 +50,10 @@ export function Actions({ order, user, onChanged }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const available = []
-  if (order.status === 'Открыт') available.push('work', 'part', 'finalize')
+  if (order.status === 'Открыт') available.push('editOrder', 'work', 'part', 'finalize')
   if (['В работе', 'Закрыт'].includes(order.status) && order.payment?.status !== 'Оплачено') available.push('pay')
   if (order.status === 'В работе') available.push('close')
+  if (['Открыт', 'В работе'].includes(order.status) && order.works.length) available.push('complete')
   const allowed = available.filter(key => user.rights.includes(key))
   if (!allowed.length) return null
 
@@ -55,7 +66,7 @@ export function Actions({ order, user, onChanged }) {
     setBusy(true)
     setError('')
     try {
-      const result = await apiFetch('/api/orders/' + order.id + '/' + action, {
+      const result = await apiFetch('/api/orders/' + order.id + '/' + (action === 'editOrder' ? 'edit' : action), {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values),
       })
       if (!result.ok) return setError((await result.json()).error)
@@ -68,7 +79,14 @@ export function Actions({ order, user, onChanged }) {
 
   return action ? <form className="intake order-action" onSubmit={submit}>
     <strong className="wide">{labels[action]}</strong>
-    {['work', 'part'].includes(action) && <LineFields action={action} user={user} />}
+    {['work', 'part'].includes(action) && <LineFields action={action} />}
+    {action === 'editOrder' && <EditFields order={order} />}
+    {action === 'complete' && <>
+      <Choice label="Назначенная работа" name="line" items={order.works.map(w => ({
+        id: w.lineId, label: '№ ' + w.lineId + ' · ' + w.name + (w.actualHours ? ' · выполнено' : ''),
+      }))} />
+      <label>Фактические часы<input name="hours" type="number" step="0.01" min="0.01" max="999999.99" required /></label>
+    </>}
     {action === 'finalize' && <>
       {order.vatApplied && <label>Ставка НДС, %<input type="number" name="vat" min="0" max="100" step="0.01" required /></label>}
       <span className="wide">Суммы зафиксируются. Добавить работы и детали после оформления будет нельзя.</span>

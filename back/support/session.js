@@ -1,7 +1,7 @@
 import { createSession } from '../src/auth.js';
 import { getDatabasePool } from '../src/config/database.js';
 
-export async function staffFetch(role = 'Администратор') {
+export async function staffFetch(role = 'Начальник СТО') {
   const db = await getDatabasePool();
   const result = await db.request().input('role', role).query(`
     select top (1) p.[ID_пользователя] as id from dbo.[ПОЛЬЗОВАТЕЛЬ] p

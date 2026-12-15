@@ -12,13 +12,13 @@ function parseInteger(value, name, min, max) {
   return number;
 }
 
-export async function readOrders({ limit = '10', offset = '0' }, clientId) {
+export async function readOrders({ limit = '10', offset = '0' }, user) {
   const pageSize = parseInteger(limit, 'limit', 1, 100);
   const skip = parseInteger(offset, 'offset', 0, maxSqlInt);
-  const items = await findOrders(pageSize, skip, clientId);
+  const items = await findOrders(pageSize, skip, user);
   return { items, limit: pageSize, offset: skip };
 }
 
-export async function readOrder(id, clientId) {
-  return findOrderById(parseInteger(id, 'id', 1, maxSqlInt), clientId);
+export async function readOrder(id, user) {
+  return findOrderById(parseInteger(id, 'id', 1, maxSqlInt), user);
 }

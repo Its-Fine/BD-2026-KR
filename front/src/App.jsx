@@ -1,3 +1,4 @@
+import { Accounts, Inventory } from './Management'
 import { Requests } from './Requests'
 import { Session } from './Session'
 import { useEffect, useState } from 'react'
@@ -10,6 +11,7 @@ import './App.css'
 
 const sections = [
   { id: 'overview', icon: 'overview', title: 'Обзор' },
+  { id: 'accounts', icon: 'user', title: 'Учётные записи' },
   { id: 'requests', icon: 'requests', title: 'Заявки' },
   { id: 'orders', icon: 'orders', title: 'Заказ-наряды' },
   { id: 'clients', icon: 'clients', title: 'Клиенты' },
@@ -56,19 +58,19 @@ function Page({ section, revision, onOrder, user }) {
   }
   return (
     <section aria-label={section.title}>
-      {!overview && (user.rights.includes('intake') || (path === 'vehicles' && user.rights.includes('apply'))) && <Intake user={user} path={path} onSaved={created} />}
-      {saved && <p className="success" role="status">
+      {!overview && user.rights.includes('intake') && <Intake path={path} onSaved={created} />}
+      {saved && path !== 'stock' && path !== 'movements' && <p className="success" role="status">
         {{ clients: 'Клиент зарегистрирован. Код', vehicles: 'Добавлен автомобиль', orders: 'Создан заказ-наряд №' }[path]} {saved}
       </p>}
-      {path === 'vehicles' && user.rights.includes('apply') && data?.items.length > 0 &&
-        <a className="next-action" href="#requests">Подать заявку на ремонт →</a>}
-      {section.tabs && <div className="tabs">
+      {path === 'stock' && data && user.rights.includes('inventory') &&
+        <Inventory items={data.items} onSaved={() => setSaved(n => n + 1)} />}
+      {section.tabs && user.rights.includes(section.tabs[1][0] === 'debts' ? 'payments' : section.tabs[1][0]) && <div className="tabs">
         {section.tabs.map(([key, title]) =>
           <button key={key} aria-pressed={path === key} onClick={() => setPath(key)}>{title}</button>)}
       </div>}
       {loading && <p role="status">Загружаем данные…</p>}
       {error && <p role="alert">{error}</p>}
-      {data && (overview ? <Overview personal={user.role === 'Клиент'} items={data.items} onOrder={onOrder} />
+      {data && (overview ? <Overview items={data.items} onOrder={onOrder} />
         : <Registry key={path + saved} items={data.items} orders={path === 'orders'} onOrder={onOrder} />)}
     </section>
   )
@@ -79,7 +81,7 @@ function currentSection() {
 }
 
 function Workspace({ user, logout }) {
-  const visible = sections.filter(item => item.id === 'overview' || user.rights.includes(item.id))
+  const visible = sections.filter(item => (item.id === 'overview' && user.role !== 'Заказчик') || user.rights.includes(item.id))
   const [requested, setSection] = useState(currentSection)
   const section = visible.includes(requested) ? requested : visible[0]
   const [menuOpen, setMenuOpen] = useState(false)
@@ -123,13 +125,14 @@ function Workspace({ user, logout }) {
 
       <main>
         <header className="topbar">
-          <h1>{user.role === 'Клиент' && section.id === 'overview' ? <strong>Личный кабинет</strong> : <><strong>{section.title}</strong>{section.id === 'overview' && ' автосервиса'}</>}</h1>
+          <h1><strong>{user.role === 'Заказчик' ? 'Мои заказ-наряды' : section.title}</strong>{section.id === 'overview' && ' автосервиса'}</h1>
           <button type="button" onClick={() => setRevision(value => value + 1)} aria-label="Обновить данные">
             <Icon name="refresh" /><span>Обновить данные</span>
           </button>
         </header>
-        {section.id === 'requests' ? <Requests user={user} revision={revision} onOrder={setOrderId} />
-          : section.id === 'reports' ? <Reports revision={revision} onOrder={setOrderId} />
+        {section.id === 'accounts' ? <Accounts user={user} revision={revision} />
+          : section.id === 'requests' ? <Requests revision={revision} onOrder={setOrderId} />
+          : section.id === 'reports' ? <Reports allowed={user.reports} revision={revision} onOrder={setOrderId} />
           : <Page user={user} key={section.id} section={section} revision={revision} onOrder={setOrderId} />}
       </main>
 

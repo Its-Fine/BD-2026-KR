@@ -1,19 +1,23 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { passwordHash } from './services/password.js';
-import { createClient } from './services/clients.js';
 import { Router } from 'express';
 import { getDatabasePool } from './config/database.js';
 
-const intake = ['requests', 'orders', 'clients', 'vehicles', 'works', 'stock', 'intake', 'work', 'part', 'finalize', 'close'];
-const finance = ['orders', 'payments', 'pay', 'reports'];
 const permissions = new Map([
-  ['Администратор', [...new Set([...intake, ...finance])]],
-  ['Начальник СТО', ['orders', 'clients', 'vehicles', 'works', 'stock', 'payments', 'reports']],
-  ['Мастер-приёмщик', intake],
-  ['Бухгалтер', finance],
-  ['Автомеханик', ['orders', 'works', 'work']],
-  ['Кладовщик', ['orders', 'stock', 'part']],
-  ['Клиент', ['orders', 'vehicles', 'requests', 'apply']],
+  ['Приёмщик заказов', ['orders', 'clients', 'vehicles', 'requests', 'intake', 'work', 'works', 'editOrder', 'reports']],
+  ['Механик', ['orders', 'complete', 'stock', 'part']],
+  ['Бухгалтер', ['orders', 'payments', 'finalize', 'pay', 'close', 'reports']],
+  ['Начальник СТО', ['orders', 'reports']],
+  ['Заказчик', ['orders']],
+  ['Кладовщик', ['orders', 'stock', 'movements', 'inventory', 'part', 'reports']],
+  ['Администратор системы', ['accounts', 'orders']],
+]);
+
+const reportsByRole = new Map([
+  ['Приёмщик заказов', ['inactive', 'reasons']],
+  ['Бухгалтер', ['revenue', 'overdue']],
+  ['Кладовщик', ['shortage']],
+  ['Начальник СТО', ['*']],
 ]);
 
 const sessions = new Map();
@@ -27,14 +31,17 @@ export function createSession(id) {
   return token;
 }
 
+export function revokeSessions(id) {
+  for (const [token, session] of sessions) if (session.id === id) sessions.delete(token);
+}
+
 function tokenOf(req) {
   return req.headers.cookie?.match(/(?:^|;\s*)sto_session=([\da-f]{64})(?:;|$)/)?.[1];
 }
 
 const failures = new Map();
-const signups = new Map();
 setInterval(() => {
-  for (const map of [sessions, failures, signups]) {
+  for (const map of [sessions, failures]) {
     for (const [key, value] of map) if (value.expires <= Date.now()) map.delete(key);
   }
 }, 60000).unref();
@@ -54,21 +61,6 @@ function startSession(req, res, id) {
   sessions.delete(tokenOf(req));
   res.cookie(cookie, createSession(id), { ...attributes, maxAge: ttl });
 }
-
-auth.post('/register', async (req, res) => {
-  const current = sessions.get(tokenOf(req));
-  if (current?.expires > Date.now()) return res.status(409).json({ error: 'Сначала выйдите из текущей записи.' });
-  const now = Date.now();
-  let attempts = signups.get(req.ip);
-  if (!attempts || attempts.expires <= now) {
-    attempts = { count: 0, expires: now + 60000 };
-    signups.set(req.ip, attempts);
-  }
-  if (++attempts.count > 10) return res.status(429).json({ error: 'Повторите регистрацию через минуту.' });
-  const { userId } = await createClient(req.body);
-  startSession(req, res, userId);
-  res.status(201).json({ registered: true });
-});
 
 auth.post('/login', async (req, res) => {
   const { login, password } = req.body ?? {};
@@ -109,8 +101,8 @@ auth.use(async (req, res, next) => {
       join dbo.[КАТЕГОРИЯ_ПОЛЬЗОВАТЕЛЯ] k on p.[FK_ID_категории] = k.[ID_категории]
       left join dbo.[КЛИЕНТ] c on p.[ID_пользователя] = c.[FK_ID_пользователя]
       where p.[ID_пользователя] = @id and p.[Статус_учётной_записи] = N'Активна'`);
-    if (user && permissions.has(user.role) && (user.role !== 'Клиент' || user.clientId)) {
-      req.user = { ...user, rights: permissions.get(user.role) };
+    if (user && permissions.has(user.role) && ((user.role === 'Заказчик') === Boolean(user.clientId))) {
+      req.user = { ...user, rights: permissions.get(user.role), reports: reportsByRole.get(user.role) ?? [] };
       return next();
     }
   }

@@ -28,15 +28,7 @@ export function Orders({ rows, onOrder }) {
   )
 }
 
-export function Overview({ items, onOrder, personal }) {
-  if (personal && !items.length) return <div className="notice">
-    <h2>Мои <strong>заказ-наряды</strong></h2>
-    <p>Заказов пока нет.</p>
-    <div className="order-buttons">
-      <a className="primary" href="#vehicles">Мои автомобили</a>
-      <a className="secondary" href="#requests">Заявки на ремонт</a>
-    </div>
-  </div>
+export function Overview({ items, onOrder }) {
   const counts = Object.groupBy(items, item => item.status)
   return (
     <>
@@ -69,6 +61,7 @@ function Lines({ title, rows }) {
             <small>{line.mechanic ?? line.source} · {line.hours != null
               ? `${line.hours} нормо-ч × ${money(line.hourlyRate)}`
               : `${line.quantity} ${line.unit} × ${money(line.unitPrice)}`}</small>
+            {line.actualHours != null && <small>Выполнено · {line.actualHours} ч фактически</small>}
             {line.discountPercent > 0 && <small>Скидка {line.discountPercent}%</small>}
             {line.surchargePercent > 0 && <small>Надбавка {line.surchargePercent}%</small>}
           </div>
@@ -85,7 +78,7 @@ function Details({ order }) {
     ['Автомобиль', [order.make, order.model, order.plateNumber].join(' ')],
     ['Пробег при приёме', order.mileage.toLocaleString('ru-RU') + ' км'],
     ['Организация', order.organization],
-    ['Мастер-приёмщик', order.advisor],
+    ['Приёмщик заказов', order.advisor],
     ['Вид ремонта', order.repairType],
     ['Причина обращения', order.reason],
     ['Оформлен', date(order.createdDate)],
