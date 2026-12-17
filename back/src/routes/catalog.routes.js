@@ -17,5 +17,5 @@ catalogRouter.get('/reports/:name', allow('reports'), async (request, response) 
   if (!allowed.includes('*') && !allowed.includes(request.params.name)) {
     return response.status(403).json({ error: 'Нет доступа к отчёту.' });
   }
-  response.json({ items: await readReport(request.params.name, request.query) });
+  response.json({ items: await readReport(request.params.name, request.query, request.user.role) });
 });

@@ -6,6 +6,38 @@ import { number } from './intake.routes.js';
 
 export const inventory = Router();
 
+inventory.get('/supplies', async (_req, res) => {
+  const db = await getDatabasePool();
+  const result = await db.request().query(`
+    execute as user = N'sto_Кладовщик';
+    select [ID_заявки] as id, [Поставщик] as supplier, [FK_Артикул] as code, [Количество] as quantity
+    from dbo.[ЗАЯВКА_ПОСТАВЩИКУ] order by [ID_заявки] desc;
+    revert;`);
+  res.json(result.recordset);
+});
+
+inventory.post('/supplies', async (req, res) => {
+  const data = req.body ?? {};
+  const db = await getDatabasePool();
+  const request = db.request();
+  if (data.action !== 'create') request.input('id', sql.Int, number(data.id));
+  if (data.action !== 'delete') {
+    request.input('supplier', field(data.supplier, 100)).input('code', sql.Int, number(data.code))
+      .input('quantity', sql.Int, number(data.quantity));
+  }
+  const commands = {
+    create: `insert dbo.[ЗАЯВКА_ПОСТАВЩИКУ] ([Поставщик], [FK_Артикул], [Количество])
+      output inserted.[ID_заявки] as id values (@supplier, @code, @quantity)`,
+    update: `update dbo.[ЗАЯВКА_ПОСТАВЩИКУ] set [Поставщик] = @supplier, [FK_Артикул] = @code,
+      [Количество] = @quantity output inserted.[ID_заявки] as id where [ID_заявки] = @id`,
+    delete: `delete from dbo.[ЗАЯВКА_ПОСТАВЩИКУ] output deleted.[ID_заявки] as id where [ID_заявки] = @id`,
+  };
+  if (typeof data.action !== 'string' || !Object.hasOwn(commands, data.action)) invalid();
+  const result = await request.query(`execute as user = N'sto_Кладовщик'; ${commands[data.action]}; revert;`);
+  if (!result.recordset.length) return res.status(404).json({ error: 'Черновик уже удалён.' });
+  res.status(data.action === 'create' ? 201 : 200).json(result.recordset[0]);
+});
+
 inventory.get('/units', async (_req, res) => {
   const db = await getDatabasePool();
   const result = await db.request().query(`
@@ -20,7 +52,7 @@ inventory.post('/', async (req, res) => {
   const request = db.request();
   if (data.action !== 'new') request.input('Артикул', sql.Int, number(data.code));
   if (['new', 'price'].includes(data.action)) {
-    if (!/^\d{1,10}(\.\d{1,2})?$/.test(data.price) || +data.price <= 0) invalid('Проверьте цену.');
+    if (!/^\d{1,10}(\.\d{1,2})?$/.test(data.price) || +data.price < 0) invalid('Проверьте цену.');
     request.input('Цена', sql.Decimal(12, 2), +data.price);
   }
   if (['new', 'minimum'].includes(data.action)) {

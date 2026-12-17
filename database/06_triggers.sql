@@ -159,10 +159,35 @@ begin
         select 1 from inserted i
         join deleted d on i.[ID_заказ_наряда] = d.[ID_заказ_наряда]
         where i.[Статус] <> d.[Статус]
-            and not ((d.[Статус] = N'Открыт' and i.[Статус] = N'В работе')
-                  or (d.[Статус] = N'В работе' and i.[Статус] = N'Закрыт'))
+            and not ((d.[Статус] = N'Открыт' and i.[Статус] in (N'В работе', N'Отменён'))
+                  or (d.[Статус] = N'В работе' and i.[Статус] = N'Выполнен')
+                  or (d.[Статус] = N'Выполнен' and i.[Статус] = N'Закрыт'))
     )
         throw 51008, N'Недопустимый переход статуса заказа.', 1;
+
+    if exists (
+        select 1 from inserted i join deleted d on d.[ID_заказ_наряда] = i.[ID_заказ_наряда]
+        join dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ] r on r.[FK_ID_заказ_наряда] = i.[ID_заказ_наряда]
+        left join dbo.[ВЫПОЛНЕНИЕ_РАБОТЫ] f on f.[FK_ID_строки] = r.[ID_строки]
+        where i.[Статус] in (N'Выполнен', N'Закрыт') and i.[Статус] <> d.[Статус]
+            and f.[FK_ID_строки] is null
+    ) throw 53101, N'Есть работы без отметки механика.', 1;
+
+    if exists (
+        select 1 from inserted i join deleted d on d.[ID_заказ_наряда] = i.[ID_заказ_наряда]
+        where i.[Статус] = N'Закрыт' and d.[Статус] <> i.[Статус] and not exists (
+            select 1 from dbo.[ОПЛАТА] o where o.[FK_ID_заказ_наряда] = i.[ID_заказ_наряда]
+                and o.[Статус_оплаты] = N'Оплачено' and o.[Сумма] = i.[Общая_сумма_с_НДС])
+    ) throw 53102, N'Для закрытия нужна полная оплата.', 1;
+
+    if exists (
+        select 1 from inserted i where i.[Статус] = N'Отменён' and (
+            exists (select 1 from dbo.[ЗАПЧАСТЬ_В_ЗАКАЗ_НАРЯДЕ] p
+                where p.[FK_ID_заказ_наряда] = i.[ID_заказ_наряда])
+            or exists (select 1 from dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ] r
+                join dbo.[ВЫПОЛНЕНИЕ_РАБОТЫ] f on f.[FK_ID_строки] = r.[ID_строки]
+                where r.[FK_ID_заказ_наряда] = i.[ID_заказ_наряда]))
+    ) throw 53103, N'Нельзя отменить заказ с деталями или выполненными работами.', 1;
 
     if exists (
         select 1 from inserted i
@@ -226,7 +251,7 @@ begin
         join dbo.[ЗАКАЗ_НАРЯД] z with (updlock, holdlock)
             on i.[FK_ID_заказ_наряда] = z.[ID_заказ_наряда]
         where i.[Статус_оплаты] = N'Оплачено'
-            and (z.[Статус] not in (N'В работе', N'Закрыт')
+            and (z.[Статус] not in (N'В работе', N'Выполнен')
                 or i.[Сумма] <> z.[Общая_сумма_с_НДС]
                 or i.[FK_ID_способа_оплаты] <> z.[FK_ID_способа_оплаты]
                 or cast(i.[Дата_оплаты] as DATE) < z.[Дата_оформления])

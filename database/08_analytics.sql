@@ -51,8 +51,11 @@ begin
         count(r.[ID_строки]) as [Количество_работ],
         count(distinct r.[FK_ID_заказ_наряда]) as [Количество_заказов],
         sum(r.[Количество_нормо_часов]) as [Нормо_часы],
+        sum(f.[Фактические_часы]) as [Фактические_часы],
+        count(*) - count(f.[FK_ID_строки]) as [Работ_без_отметки],
         sum(r.[Итоговая_сумма_без_НДС]) as [Сумма_работ]
     from dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ] r
+    left join dbo.[ВЫПОЛНЕНИЕ_РАБОТЫ] f on f.[FK_ID_строки] = r.[ID_строки]
     join dbo.[ПОЛЬЗОВАТЕЛЬ] p
         on r.[FK_ID_пользователя_исполнителя] = p.[ID_пользователя]
     join dbo.[ЗАКАЗ_НАРЯД] z
@@ -112,6 +115,7 @@ end;
 go
 --4
 create or alter procedure dbo.[P_ОТЧЁТ_ПРОСРОЧЕННАЯ_ЗАДОЛЖЕННОСТЬ]
+    @Дней int = 1
 as
 begin
     set nocount on;
@@ -128,7 +132,7 @@ begin
         [Задолженность],
         [Дней_просрочки]
     from dbo.[V_ЗАДОЛЖЕННОСТЬ]
-    where [Статус_задолженности] = N'Просрочено'
+    where [Статус_задолженности] = N'Просрочено' and [Дней_просрочки] >= @Дней
     order by [Дней_просрочки] desc;
 end;
 go
@@ -163,7 +167,7 @@ begin
         on t.[FK_ID_модели] = mo.[ID_модели]
     join dbo.[МАРКА_ТС] ma
         on mo.[FK_ID_марки] = ma.[ID_марки]
-    where z.[Статус] in (N'В работе', N'Закрыт')
+    where z.[Статус] in (N'В работе', N'Выполнен', N'Закрыт')
         and z.[Дата_оформления] between @Дата_начала and @Дата_окончания
     group by
         ma.[ID_марки],
@@ -173,6 +177,7 @@ end;
 go
 --6
 create or alter procedure dbo.[P_ОТЧЁТ_МИНИМАЛЬНЫЕ_ОСТАТКИ]
+    @Дефицит int = 0
 as
 begin
     set nocount on;
@@ -204,11 +209,13 @@ begin
     left join [Расход] r
         on n.[Артикул] = r.[FK_Артикул]
     where o.[Количество_в_наличии] < o.[Минимальный_остаток]
+        and o.[Минимальный_остаток] - o.[Количество_в_наличии] >= @Дефицит
     order by [Недостающее_количество] desc;
 end;
 go
 --7
 create or alter procedure dbo.[P_ОТЧЁТ_НЕАКТИВНЫЕ_КЛИЕНТЫ]
+    @Месяцев int = 12
 as
 begin
     set nocount on;
@@ -241,7 +248,7 @@ begin
         k.[Отчество],
         k.[Телефон]
     having max(z.[Дата_оформления]) <
-        dateadd(month, -12, cast(getdate() as DATE))
+        dateadd(month, -@Месяцев, cast(getdate() as DATE))
     order by [Последний_визит];
 end;
 go
@@ -355,7 +362,7 @@ begin
         cast(
             avg(
                 case
-                    when z.[Статус] in (N'В работе', N'Закрыт')
+                    when z.[Статус] in (N'В работе', N'Выполнен', N'Закрыт')
                         then z.[Общая_сумма_с_НДС]
                 end
             )

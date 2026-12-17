@@ -100,7 +100,7 @@ export function Inventory({ items, onSaved }) {
       </> : <Choice label="Запчасть" name="code" items={items.map(row => ({
         id: row.Артикул, label: row.Артикул + ' · ' + row.Запчасть + ' · остаток ' + row.Остаток,
       }))} />}
-      {['price','new'].includes(action) && <label>Цена без НДС<input type="number" name="price" required step="0.01" min="0.01" /></label>}
+      {['price','new'].includes(action) && <label>Цена без НДС<input type="number" name="price" required step="0.01" min="0" /></label>}
       {['minimum','new'].includes(action) && <label>Минимальный остаток<input type="number" name="minimum" required min="0" /></label>}
       {['increase','decrease','receive'].includes(action) && <label>Количество<input type="number" name="quantity" required min="1" /></label>}
     </SaveForm>}

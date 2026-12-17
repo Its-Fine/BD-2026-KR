@@ -8,7 +8,7 @@ function Acceptance({ options, item }) {
     <Choice name="repair" label="Вид ремонта" items={options.repairs} />
     <label>Пробег при приёме, км<input name="mileage" type="number" min="0" required defaultValue={item.mileage} /></label>
     <label>Плановое закрытие (необязательно)<input name="planned" type="date" /></label>
-    <label>Срок оплаты (необязательно)<input name="due" type="date" /></label>
+    <label>Срок оплаты<input required name="due" type="date" /></label>
   </>
 }
 

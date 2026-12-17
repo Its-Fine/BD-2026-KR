@@ -6,7 +6,11 @@ let server;
 let shutdownStarted = false;
 
 async function startServer() {
-  await getDatabasePool();
+  const pool = await getDatabasePool();
+  const deactivate = () => pool.request().execute('dbo.P_ДЕАКТИВИРОВАТЬ_КЛИЕНТОВ');
+  await deactivate();
+  setInterval(() => deactivate().catch(error => console.error('Проверка активности', error.code)),
+    24 * 60 * 60 * 1000).unref();
 
   // Учебный API доступен только на этом компьютере.
   server = app.listen(env.port, env.apiHost, () => {

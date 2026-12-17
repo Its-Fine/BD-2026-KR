@@ -57,17 +57,32 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     const check = await db.request().query('select db_name() as db');
     assert.equal(check.recordset[0].db, name);
     for (const script of ['01_create_tables', '02_insert_dictionaries', '04_views',
-      '05_procedures', '06_triggers', '03_insert_test_data', '09_repair_requests', '10_roles', '10_roles']) {
+      '10_roles', '11_integrity', '05_procedures', '06_triggers', '07_indexes', '08_analytics',
+      '09_repair_requests', '03_insert_test_data', '12_access', '11_integrity', '12_access', 'tests/15-access',
+      'tests/11-tests', 'tests/12-functional-tests', 'tests/13-procedure-tests', 'tests/14-analytics-tests']) {
       const file = new URL('../../database/' + script + '.sql', import.meta.url);
       const source = (await readFile(file, 'utf8')).replaceAll('[BD-2026-KR]', '[' + name + ']');
       for (const batch of source.split(/^\s*go\s*$/im)) {
-        if (batch.trim()) await db.request().batch(batch);
+        if (!batch.trim()) continue;
+        const { recordsets } = await db.request().batch(batch);
+        if (script.startsWith('tests/')) {
+          const rows = recordsets.flat();
+          const failed = rows.filter(row => row.Результат === 'Не пройдено');
+          assert.deepEqual(failed, [], script + ': ' + JSON.stringify(failed.slice(0, 3)));
+          for (const row of rows) if ('Не пройдено' in row) {
+            console.log(script, row);
+            assert.equal(row['Не пройдено'], 0);
+          }
+        }
       }
     }
+    await assert.rejects(db.request().query("update dbo.[КЛИЕНТ] set [Адрес] = null"), { number: 547 });
+    await assert.rejects(db.request().query("update dbo.[НАДБАВКА] set [Процент_надбавки] = 101"), { number: 547 });
+    await assert.rejects(db.request().query("update dbo.[ТРАНСПОРТНОЕ_СРЕДСТВО] set [Год_выпуска] = 1950"), { number: 547 });
     const { url } = await start(t);
     const client = {
       kind: 'Физическое лицо', surname: 'Тест', firstName: 'Пример', phone: '70000000001',
-      login: 'test_client', password: randomBytes(20).toString('hex'), role: 'Администратор системы',
+      address: 'Учебный адрес', login: 'test_client', password: randomBytes(20).toString('hex'), role: 'Администратор системы',
     };
     const id = await post(url, 'clients', client, 201);
     await post(url, 'clients', client, 409);
@@ -80,8 +95,9 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     await post(url, 'vehicles', { ...car, vin: 'invalid' }, 400);
     await post(url, 'vehicles', car, 201);
     const order = { client: id, plate: car.plate, advisor: opts.advisors[0].id, shop: opts.shops[0].id,
-      repair: opts.repairs[0].id, reason: opts.reasons[0].id, payment: opts.payments[0].id, mileage: 123 };
+      repair: opts.repairs[0].id, reason: opts.reasons[0].id, payment: opts.payments[0].id, mileage: 123, due: '2099-12-31' };
     await post(url, 'orders', { ...order, mileage: 50 }, 400);
+    await post(url, 'orders', { ...order, due: null }, 400);
     const orderId = await post(url, 'orders', order, 201);
     const path = 'orders/' + orderId;
     await post(url, path + '/edit', order, 204);
@@ -132,6 +148,13 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     const units = await (await fetch(url + 'inventory/units')).json();
     await post(url, 'inventory', { action: 'new', name: 'Тест', unit: units[0].id, minimum: 1, price: 99 }, 204);
     const code = (await (await fetch(url + 'stock')).json()).items.find(r => r.Запчасть === 'Тест').Артикул;
+    const supplies = 'inventory/supplies';
+    const draft = { code, supplier: 'Тест', quantity: 3 };
+    const draftId = await post(url, supplies, { ...draft, action: 'create' }, 201);
+    await post(url, supplies, { ...draft, action: 'update', id: draftId, quantity: 4 }, 200);
+    assert.equal((await (await fetch(url + supplies)).json())[0].quantity, 4);
+    await post(url, supplies, { action: 'delete', id: draftId }, 200);
+    assert.deepEqual(await (await fetch(url + supplies)).json(), []);
     await post(url, 'inventory', { action: 'receive', code, quantity: 5 }, 204);
     await post(url, 'inventory', { action: 'decrease', code, quantity: 1 }, 204);
     await post(url, 'inventory', { action: 'minimum', code, minimum: 2 }, 204);
@@ -141,6 +164,7 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     fetch = mechanic;
     await post(url, path + '/part', { code, quantity: 1, source: 'СТО' }, 403);
     await post(url, 'inventory', {}, 403);
+    await post(url, supplies, { ...draft, action: 'create' }, 403);
     fetch = intake;
     const work = await (await fetch(url + 'orders/options/work')).json();
     await post(url, path + '/finalize', { vat: 20 }, 403);
@@ -148,7 +172,7 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     fetch = mechanic;
     const line = (await (await fetch(url + path)).json()).works[0].lineId;
     await post(url, path + '/complete', { line: line + 1, hours: 1 }, 400);
-    await post(url, path + '/complete', { line, hours: 1.5 }, 204);
+
     await post(url, path + '/part', { code, source: 'СТО', quantity: 1 }, 204);
     fetch = await staffFetch('Бухгалтер');
     await post(url, path + '/finalize', { vat: 20 }, 204);
@@ -156,7 +180,15 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     assert.equal(fixed.status, 'В работе');
     assert.equal(fixed.works.length, 1);
     assert.equal(fixed.parts.length, 1);
-    assert.equal(fixed.works[0].actualHours, 1.5);
+    await post(url, path + '/finish', {}, 400);
+    fetch = mechanic;
+    await post(url, path + '/complete', { line, hours: 1.5 }, 204);
+    assert.equal((await (await fetch(url + path)).json()).works[0].actualHours, 1.5);
+    fetch = await staffFetch('Бухгалтер');
+    await post(url, path + '/close', {}, 400);
+    await post(url, path + '/finish', {}, 204);
+    await post(url, path + '/close', {}, 400);
+    assert.equal((await fetch(url + 'reports/overdue?minimum=2')).status, 200);
     fetch = intake;
     await post(url, path + '/edit', order, 409);
     fetch = await staffFetch('Бухгалтер');
@@ -168,6 +200,10 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     const done = await (await fetch(url + path)).json();
     assert.equal(done.payment.status, 'Оплачено');
     assert.equal(done.status, 'Закрыт');
+    fetch = intake;
+    const second = await post(url, 'orders', order, 201);
+    await post(url, 'orders/' + second + '/cancel', {}, 204);
+    assert.equal((await (await fetch(url + 'orders/' + second)).json()).status, 'Отменён');
   } finally {
     await closeDatabasePool();
     const pool = await getDatabasePool();

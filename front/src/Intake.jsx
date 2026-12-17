@@ -39,7 +39,7 @@ export function Client() {
     <Field name="firstName" label="Имя" maxLength={30} />
     <Field name="middleName" label="Отчество (если есть)" optional maxLength={30} />
     <Field name="phone" label="Телефон" type="tel" placeholder="10 или 11 цифр" maxLength={25} />
-    <Field name="address" label="Адрес (необязательно)" optional maxLength={250} />
+    <Field name="address" label="Адрес" maxLength={250} />
     <strong className="wide">Учётная запись клиента</strong>
     <Field name="login" label="Логин" autoComplete="username" maxLength={100} />
     <Field name="password" label="Пароль" type="password" autoComplete="new-password"
@@ -48,6 +48,7 @@ export function Client() {
 }
 
 function Vehicle({ data }) {
+  const [year] = useState(() => new Date().getFullYear())
   return <>
     {data.clients && <Choice name="client" label="Владелец" items={data.clients} />}
     <Choice name="model" label="Марка и модель" items={data.models} />
@@ -55,8 +56,11 @@ function Vehicle({ data }) {
     <Field name="vin" label="VIN" minLength={17} maxLength={17} placeholder="17 символов" />
     <Choice name="classId" label="Класс" items={data.classes} />
     <Choice name="body" label="Тип кузова" items={data.bodies} />
-    <Field name="year" type="number" label="Год выпуска" />
+    <Field name="year" type="number" label="Год выпуска" min="1951" max={year} />
     <Field name="mileage" type="number" label="Пробег, км" min="0" />
+    <Field name="bodyNumber" label="Номер кузова (если отличается от VIN)" optional maxLength={30} />
+    <Field name="engine" label="Номер двигателя (если есть)" optional maxLength={30} />
+    <Field name="passport" label="Номер техпаспорта (если есть)" optional maxLength={30} />
     <Field name="color" label="Цвет (необязательно)" optional maxLength={20} />
   </>
 }
@@ -78,7 +82,7 @@ function Order({ data }) {
     <Choice name="reason" label="Причина обращения" items={data.reasons} />
     <Choice name="payment" label="Способ оплаты" items={data.payments} />
     <Field name="planned" type="date" label="Плановое закрытие (необязательно)" optional />
-    <Field name="due" type="date" label="Срок оплаты (необязательно)" optional />
+    <Field name="due" type="date" label="Срок оплаты" />
   </>
 }
 

@@ -21,6 +21,8 @@ function vehicle(data) {
   return addVehicle({
     client: number(data.client), model: number(data.model), classId: number(data.classId),
     body: number(data.body), plate: field(data.plate, 9).toUpperCase(), vin: field(data.vin, 17).toUpperCase(),
+    bodyNumber: field(data.bodyNumber, 30, true), engine: field(data.engine, 30, true),
+    passport: field(data.passport, 30, true),
     year: number(data.year), mileage: number(data.mileage), color: field(data.color, 20, true),
   });
 }

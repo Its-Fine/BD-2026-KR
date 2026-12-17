@@ -24,14 +24,14 @@ export async function createClient(data = {}) {
     kind, phone, login: field(data.login, 100), surname: field(data.surname, 30),
     firstName: field(data.firstName, 30), middleName: field(data.middleName, 30, true),
     company: legal ? field(data.company, 200) : null, taxId: legal ? field(data.taxId, 10) : null,
-    address: field(data.address, 250, true),
+    address: field(data.address, 250),
   };
   record.hash = await passwordHash(data.password);
   try {
     return await registerClient(record);
   } catch (error) {
     if ([2601, 2627].includes(error.number)) {
-      throw Object.assign(new Error('Телефон или логин уже используется. Если СТО уже создала запись, войдите с полученным логином или обратитесь в СТО.'), { statusCode: 409 });
+      throw Object.assign(new Error('Телефон, логин или ИНН уже используется.'), { statusCode: 409 });
     }
     if (error.number === 547) invalid('Проверьте реквизиты организации. ИНН / ЕДРПОУ должен содержать 8 или 10 цифр.');
     throw Object.assign(new Error('Не удалось зарегистрировать клиента.'), { statusCode: 503 });

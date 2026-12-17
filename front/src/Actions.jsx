@@ -31,15 +31,16 @@ function LineFields({ action }) {
       <Choice label="Надбавка" name="extra" items={data.extras} optional />
     </> : <>
       <label>Источник<select name="source" onChange={event => setSource(event.target.value)}>
-        <option>СТО</option><option>Клиент</option>
+        <option>СТО</option><option>Клиент</option><option>Поставщик</option>
       </select></label>
       <label>Количество<input name="quantity" required type="number" min="1" defaultValue="1" /></label>
     </>}
-    {source === 'СТО' && <Choice label="Акция" name="discount" items={data.discounts} optional />}
+    {source !== 'Клиент' && <Choice label="Акция" name="discount" items={data.discounts} optional />}
   </>
 }
 
 const labels = {
+  cancel: 'Отменить заказ', finish: 'Подтвердить выполнение',
   complete: 'Отметить выполнение', editOrder: 'Изменить заказ',
   work: 'Добавить работу', part: 'Добавить запчасть', finalize: 'Оформить заказ',
   pay: 'Записать оплату', close: 'Закрыть заказ',
@@ -51,8 +52,10 @@ export function Actions({ order, user, onChanged }) {
   const [error, setError] = useState('')
   const available = []
   if (order.status === 'Открыт') available.push('editOrder', 'work', 'part', 'finalize')
-  if (['В работе', 'Закрыт'].includes(order.status) && order.payment?.status !== 'Оплачено') available.push('pay')
-  if (order.status === 'В работе') available.push('close')
+  if (['В работе', 'Выполнен'].includes(order.status) && order.payment?.status !== 'Оплачено') available.push('pay')
+  if (order.status === 'Открыт' && !order.parts.length && !order.works.some(w => w.actualHours)) available.push('cancel')
+  if (order.status === 'В работе' && order.works.every(w => w.actualHours)) available.push('finish')
+  if (order.status === 'Выполнен' && order.payment?.status === 'Оплачено') available.push('close')
   if (['Открыт', 'В работе'].includes(order.status) && order.works.length) available.push('complete')
   const allowed = available.filter(key => user.rights.includes(key))
   if (!allowed.length) return null
@@ -92,6 +95,8 @@ export function Actions({ order, user, onChanged }) {
       <span className="wide">Суммы зафиксируются. Добавить работы и детали после оформления будет нельзя.</span>
     </>}
     {action === 'pay' && <span className="wide">Подтвердите получение {money(order.totalWithVat)}. Способ оплаты — {order.paymentMethod}.</span>}
+    {action === 'cancel' && <span className="wide">Отменить наряд № {order.id}? Он останется в журнале.</span>}
+    {action === 'finish' && <span className="wide">Все работы приняты. Изменить фактические часы после подтверждения будет нельзя.</span>}
     {action === 'close' && <span className="wide">Подтвердите завершение ремонта по заказу № {order.id}.</span>}
     {error && <div className="wide" role="alert">{error}</div>}
     <button className="secondary" type="button" disabled={busy} onClick={() => { setError(''); setAction('') }}>Отмена</button>

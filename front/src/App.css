@@ -311,3 +311,8 @@ body:has(.login) { padding: 0; }
   .next-action { margin-left: 0; }
   .requests .notice { padding: 16px; }
 }
+
+.supplies { margin-bottom: 20px; }
+.supplies summary { cursor: pointer; font-weight: 600; }
+.supplies form { margin-top: 20px; }
+.status[data-state="Выполнен"]::before { background: #3276ac; }

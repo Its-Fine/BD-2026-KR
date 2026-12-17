@@ -124,6 +124,14 @@ values
     from dbo.[ЗАКАЗ_НАРЯД] where [Статус] = N''В работе'';
     if @id is null
         throw 59998, N''Нет заказа в работе'',1;
+    insert dbo.[ВЫПОЛНЕНИЕ_РАБОТЫ] ([FK_ID_строки], [Фактические_часы])
+    select [ID_строки], [Количество_нормо_часов] from dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ] r
+    where [FK_ID_заказ_наряда] = @id and not exists
+        (select 1 from dbo.[ВЫПОЛНЕНИЕ_РАБОТЫ] f where f.[FK_ID_строки] = r.[ID_строки]);
+    exec dbo.[P_ЗАВЕРШИТЬ_РАБОТЫ] @id;
+    declare @Итого decimal(12,2) = (select [Общая_сумма_с_НДС] from dbo.[ЗАКАЗ_НАРЯД] where [ID_заказ_наряда] = @id);
+    if not exists (select 1 from dbo.[ОПЛАТА] where [FK_ID_заказ_наряда] = @id and [Статус_оплаты] = N''Оплачено'')
+        exec dbo.[P_ОПЛАТИТЬ_ЗАКАЗ] @id, @Итого;
     exec dbo.[P_ЗАКРЫТЬ_ЗАКАЗ] @id;
     if not exists (select 1 from dbo.[ЗАКАЗ_НАРЯД] where [ID_заказ_наряда] = @id and [Статус] = N''Закрыт'' and [Дата_закрытия] = cast(getdate() as DATE))
         throw 59997, N''Заказ не закрыт'',1;

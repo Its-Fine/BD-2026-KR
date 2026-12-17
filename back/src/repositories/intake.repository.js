@@ -62,8 +62,9 @@ export async function addVehicle(car) {
   }
   await request.query(`
     insert dbo.[ТРАНСПОРТНОЕ_СРЕДСТВО] ([Гос_номер], [VIN], [Год_выпуска], [Пробег_последний],
-      [Цвет], [FK_ID_клиента], [FK_ID_модели], [FK_ID_класса], [FK_ID_типа_кузова])
-    values (@plate, @vin, @year, @mileage, @color, @client, @model, @classId, @body);
+      [Цвет], [FK_ID_клиента], [FK_ID_модели], [FK_ID_класса], [FK_ID_типа_кузова],
+      [Номер_кузова], [Номер_двигателя], [Номер_техпаспорта])
+    values (@plate, @vin, @year, @mileage, @color, @client, @model, @classId, @body, @bodyNumber, @engine, @passport);
   `);
   return { id: car.plate };
 }

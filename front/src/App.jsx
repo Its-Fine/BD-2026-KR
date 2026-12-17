@@ -1,3 +1,4 @@
+import { Supplies } from './Supplies'
 import { Accounts, Inventory } from './Management'
 import { Requests } from './Requests'
 import { Session } from './Session'
@@ -63,7 +64,8 @@ function Page({ section, revision, onOrder, user }) {
         {{ clients: 'Клиент зарегистрирован. Код', vehicles: 'Добавлен автомобиль', orders: 'Создан заказ-наряд №' }[path]} {saved}
       </p>}
       {path === 'stock' && data && user.rights.includes('inventory') &&
-        <Inventory items={data.items} onSaved={() => setSaved(n => n + 1)} />}
+        <><Inventory items={data.items} onSaved={() => setSaved(n => n + 1)} />
+          <Supplies items={data.items} revision={revision} /></>}
       {section.tabs && user.rights.includes(section.tabs[1][0] === 'debts' ? 'payments' : section.tabs[1][0]) && <div className="tabs">
         {section.tabs.map(([key, title]) =>
           <button key={key} aria-pressed={path === key} onClick={() => setPath(key)}>{title}</button>)}

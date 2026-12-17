@@ -4,9 +4,9 @@ import { Router } from 'express';
 import { getDatabasePool } from './config/database.js';
 
 const permissions = new Map([
-  ['Приёмщик заказов', ['orders', 'clients', 'vehicles', 'requests', 'intake', 'work', 'works', 'editOrder', 'reports']],
+  ['Приёмщик заказов', ['orders', 'clients', 'vehicles', 'requests', 'intake', 'work', 'works', 'editOrder', 'cancel', 'reports']],
   ['Механик', ['orders', 'complete', 'stock', 'part']],
-  ['Бухгалтер', ['orders', 'payments', 'finalize', 'pay', 'close', 'reports']],
+  ['Бухгалтер', ['orders', 'payments', 'finalize', 'pay', 'finish', 'close', 'reports']],
   ['Начальник СТО', ['orders', 'reports']],
   ['Заказчик', ['orders']],
   ['Кладовщик', ['orders', 'stock', 'movements', 'inventory', 'part', 'reports']],

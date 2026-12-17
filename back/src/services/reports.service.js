@@ -5,10 +5,10 @@ const reports = {
   revenue: ['P_ОТЧЁТ_ВЫРУЧКА', 'year'],
   mechanics: ['P_ОТЧЁТ_ВЫРАБОТКА_МЕХАНИКОВ', 'period'],
   popular: ['P_ОТЧЁТ_ТОП_РАБОТ', 'sort'],
-  overdue: ['P_ОТЧЁТ_ПРОСРОЧЕННАЯ_ЗАДОЛЖЕННОСТЬ'],
+  overdue: ['P_ОТЧЁТ_ПРОСРОЧЕННАЯ_ЗАДОЛЖЕННОСТЬ', 'minimum'],
   brands: ['P_ОТЧЁТ_СТАТИСТИКА_МАРОК', 'period'],
-  shortage: ['P_ОТЧЁТ_МИНИМАЛЬНЫЕ_ОСТАТКИ'],
-  inactive: ['P_ОТЧЁТ_НЕАКТИВНЫЕ_КЛИЕНТЫ'],
+  shortage: ['P_ОТЧЁТ_МИНИМАЛЬНЫЕ_ОСТАТКИ', 'minimum'],
+  inactive: ['P_ОТЧЁТ_НЕАКТИВНЫЕ_КЛИЕНТЫ', 'minimum'],
   deadlines: ['P_ОТЧЁТ_СРОКИ_РЕМОНТА', 'year'],
   repeat: ['P_ОТЧЁТ_ПОВТОРНЫЕ_ОБРАЩЕНИЯ', 'period'],
   reasons: ['P_ОТЧЁТ_ПРИЧИНЫ_ОБРАЩЕНИЙ', 'period'],
@@ -29,7 +29,7 @@ function parseDate(value) {
   return date;
 }
 
-export async function readReport(name, query) {
+export async function readReport(name, query, role) {
   if (!Object.hasOwn(reports, name)) {
     throw Object.assign(new Error('Отчёт не найден.'), { statusCode: 404 });
   }
@@ -46,10 +46,18 @@ export async function readReport(name, query) {
     params.from = parseDate(query.from);
     params.to = parseDate(query.to);
     if (params.from > params.to) invalid('Дата начала позже даты окончания.');
+  } else if (filter === 'minimum') {
+    const value = query.minimum ?? { overdue: '1', shortage: '0', inactive: '12' }[name];
+    if (typeof value !== 'string' || !/^\d{1,6}$/.test(value) ||
+        (name !== 'shortage' && +value < 1) || (name === 'inactive' && +value > 1200)) {
+      invalid('Проверьте порог отчёта.');
+    }
+    params.threshold = { overdue: 'Дней', shortage: 'Дефицит', inactive: 'Месяцев' }[name];
+    params.minimum = Number(value);
   } else if (filter === 'sort') {
     params.sort = query.sort ?? 'Выручка';
     if (!['Выручка', 'Частота'].includes(params.sort)) invalid('Неизвестный вид сортировки.');
   }
 
-  return executeReport(procedure, params);
+  return executeReport(procedure, params, role);
 }

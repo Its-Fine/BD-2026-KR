@@ -56,6 +56,7 @@ actions.post('/:id/edit', allow('editOrder'), async (req, res) => {
 });
 
 const procedures = {
+  cancel: 'P_ОТМЕНИТЬ_ЗАКАЗ', finish: 'P_ЗАВЕРШИТЬ_РАБОТЫ',
   complete: 'P_ОТМЕТИТЬ_ВЫПОЛНЕНИЕ', work: 'P_ДОБАВИТЬ_РАБОТУ', part: 'P_ДОБАВИТЬ_ЗАПЧАСТЬ',
   finalize: 'P_ОФОРМИТЬ_ЗАКАЗ_НАРЯД', pay: 'P_ОПЛАТИТЬ_ЗАКАЗ', close: 'P_ЗАКРЫТЬ_ЗАКАЗ',
 };
@@ -89,7 +90,7 @@ for (const [action, procedure] of Object.entries(procedures)) {
       }
       request.input('Количество', sql.Int, numeric(data.quantity));
       request.input('Пользователь', sql.Int, req.user.id);
-      if (!['СТО', 'Клиент'].includes(data.source)) return res.status(400).json({ error: 'Выберите источник.' });
+      if (!['СТО', 'Клиент', 'Поставщик'].includes(data.source)) return res.status(400).json({ error: 'Выберите источник.' });
       request.input('Источник', sql.NVarChar(50), data.source);
     }
     if (action === 'finalize') request.input('Ставка_НДС', sql.Decimal(5, 2), numeric(data.vat, true));

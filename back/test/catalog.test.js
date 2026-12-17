@@ -58,16 +58,17 @@ test('Выручка за год совпадает с прямым вызово
   assert.deepEqual(items, result.recordset.map(row => ({ ...row })));
 });
 
-test('Отчёты за период, по году, с сортировкой и без параметров возвращают массив', async () => {
+test('Отчёты за период, по году, с сортировкой и порогами возвращают массив', async () => {
   const period = '?from=2026-01-01&to=2026-12-31';
   for (const path of ['mechanics' + period, 'brands' + period, 'repeat' + period, 'reasons' + period,
-    'overdue', 'shortage', 'inactive', 'deadlines?year=2026', 'popular', 'popular?sort=Частота']) {
+    'overdue', 'shortage', 'inactive', 'overdue?minimum=5', 'shortage?minimum=2',
+    'inactive?minimum=24', 'deadlines?year=2026', 'popular', 'popular?sort=Частота']) {
     await getItems('reports/' + path);
   }
 });
 
 test('Проверка названия отчёта, календарных дат, года и сортировки', async () => {
-  for (const path of ['revenue', 'revenue?year=9999', 'revenue?year=2025&year=2026',
+  for (const path of ['overdue?minimum=-1', 'inactive?minimum=0', 'shortage?minimum=abc', 'revenue', 'revenue?year=9999', 'revenue?year=2025&year=2026',
     'deadlines?year=abc', 'popular?sort=Цена', 'mechanics?from=2026-01-01',
     'brands?from=2026-02-29&to=2026-03-01', 'repeat?from=2026-02-02&to=2026-02-01']) {
     const response = await fetch(url + 'reports/' + path);
