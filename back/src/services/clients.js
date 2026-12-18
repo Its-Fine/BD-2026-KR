@@ -11,7 +11,7 @@ export function field(value, max, optional = false) {
   return value.trim();
 }
 
-export async function createClient(data = {}) {
+export async function createClient(data, actor) {
   const kind = field(data.kind, 30);
   const legal = kind === 'Юридическое лицо';
   if (!legal && kind !== 'Физическое лицо') invalid();
@@ -28,7 +28,7 @@ export async function createClient(data = {}) {
   };
   record.hash = await passwordHash(data.password);
   try {
-    return await registerClient(record);
+    return await registerClient(record, actor);
   } catch (error) {
     if ([2601, 2627].includes(error.number)) {
       throw Object.assign(new Error('Телефон, логин или ИНН уже используется.'), { statusCode: 409 });

@@ -17,14 +17,14 @@ export function date(value) {
   return parsed;
 }
 
-function vehicle(data) {
+function vehicle(data, actor) {
   return addVehicle({
     client: number(data.client), model: number(data.model), classId: number(data.classId),
     body: number(data.body), plate: field(data.plate, 9).toUpperCase(), vin: field(data.vin, 17).toUpperCase(),
     bodyNumber: field(data.bodyNumber, 30, true), engine: field(data.engine, 30, true),
     passport: field(data.passport, 30, true),
     year: number(data.year), mileage: number(data.mileage), color: field(data.color, 20, true),
-  });
+  }, actor);
 }
 
 function order(data) {
@@ -35,10 +35,10 @@ function order(data) {
   });
 }
 
-intakeRouter.get('/intake/options', allow('intake'), async (_req, res) => res.json(await options()));
+intakeRouter.get('/intake/options', allow('intake'), async (req, res) => res.json(await options(req.user.id)));
 
 intakeRouter.post('/clients', allow('intake'), async (req, res) => {
-  const { id } = await createClient(req.body);
+  const { id } = await createClient(req.body, req.user.id);
   res.status(201).json({ id });
 });
 
@@ -48,7 +48,7 @@ for (const [path, create] of Object.entries({ vehicles: vehicle, orders: order }
     if (!req.is('application/json') || !req.body) invalid();
     try {
       if (path === 'orders') req.body.advisor = req.user.id;
-      res.status(201).json(await create(req.body));
+      res.status(201).json(await create(req.body, req.user.id));
     } catch (error) {
       if (error.statusCode === 400) throw error;
       if ([2601, 2627].includes(error.number)) {

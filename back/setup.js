@@ -17,11 +17,7 @@ function prompt(label) {
 }
 
 try {
-  const { recordset } = await pool.request().query(`
-    select p.[Логин] as login, k.[Наименование] as role
-    from dbo.[ПОЛЬЗОВАТЕЛЬ] p join dbo.[КАТЕГОРИЯ_ПОЛЬЗОВАТЕЛЯ] k on p.[FK_ID_категории] = k.[ID_категории]
-    where p.[Пароль_хэш] = N'SEED_DISABLED' and p.[Статус_учётной_записи] = N'Активна'
-    order by k.[Наименование], p.[Логин] `);
+  const { recordset } = await pool.request().execute('dbo.P_УЧЕБНЫЕ_ЗАПИСИ');
   console.table(recordset);
   if (recordset.length) {
     const index = await prompt('Введите индекс записи из таблицы (ввод скрыт) > ');
@@ -32,8 +28,7 @@ try {
     if (password.length < 12 || password.length > 128 ||
         password !== await prompt('Повторите пароль > ')) throw new Error('Проверьте длину и совпадение паролей.');
     const result = await pool.request().input('login', account.login).input('hash', await passwordHash(password))
-      .query(`update dbo.[ПОЛЬЗОВАТЕЛЬ] set [Пароль_хэш] = @hash
-        where [Логин] = @login and [Пароль_хэш] = N'SEED_DISABLED' and [Статус_учётной_записи] = N'Активна'`);
+      .execute('dbo.P_ПАРОЛЬ_УЧЕБНОЙ_ЗАПИСИ');
     console.log(result.rowsAffected[0] ? 'Готово. Теперь можно войти.' : 'Запись уже изменена.');
   }
 } catch (error) {

@@ -27,7 +27,9 @@ services:
       DB_HOST: database
       DB_PORT: "1433"
       DB_NAME: BD-2026-KR
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    env_file:
+      - path: ./back/.env.api
+        required: false
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:

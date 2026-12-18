@@ -58,7 +58,7 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     assert.equal(check.recordset[0].db, name);
     for (const script of ['01_create_tables', '02_insert_dictionaries', '04_views',
       '10_roles', '11_integrity', '05_procedures', '06_triggers', '07_indexes', '08_analytics',
-      '09_repair_requests', '03_insert_test_data', '12_access', '11_integrity', '12_access', 'tests/15-access',
+      '09_repair_requests', '03_insert_test_data', '12_access', '11_integrity', '12_access', 'tests/15-access', '13_api', '13_api', 'tests/16-api',
       'tests/11-tests', 'tests/12-functional-tests', 'tests/13-procedure-tests', 'tests/14-analytics-tests']) {
       const file = new URL('../../database/' + script + '.sql', import.meta.url);
       const source = (await readFile(file, 'utf8')).replaceAll('[BD-2026-KR]', '[' + name + ']');

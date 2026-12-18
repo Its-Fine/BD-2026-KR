@@ -8,7 +8,7 @@ export const catalogRouter = Router();
 for (const name of catalogs) {
   const right = { debts: 'payments' }[name] ?? name;
   catalogRouter.get('/' + name, allow(right), async (request, response) => {
-    response.json({ items: await findCatalog(name, request.user.clientId) });
+    response.json({ items: await findCatalog(name, request.user.id) });
   });
 }
 
@@ -17,5 +17,5 @@ catalogRouter.get('/reports/:name', allow('reports'), async (request, response) 
   if (!allowed.includes('*') && !allowed.includes(request.params.name)) {
     return response.status(403).json({ error: 'Нет доступа к отчёту.' });
   }
-  response.json({ items: await readReport(request.params.name, request.query, request.user.role) });
+  response.json({ items: await readReport(request.params.name, request.query, request.user.id) });
 });

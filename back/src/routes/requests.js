@@ -9,25 +9,7 @@ export const requests = Router();
 
 requests.get('/', async (req, res) => {
   const pool = await getDatabasePool();
-  const result = await pool.request().input('owner', sql.Int, req.user.clientId).query(`
-    select r.[ID_заявки] as id, r.[Статус] as status, r.[Описание] as description,
-      convert(char(10), r.[Создана], 23) as created, convert(char(10), r.[Желаемая_дата], 23) as preferred,
-      r.[Причина_отказа] as rejection, r.[FK_ID_заказ_наряда] as orderId, z.[Статус] as orderStatus,
-      v.[Гос_номер] as plate, concat(v.[Марка], N' ', v.[Модель]) as car,
-      v.[Пробег_последний] as mileage, coalesce(c.[Наименование_организации],
-        concat_ws(N' ', c.[Фамилия], c.[Имя], c.[Отчество])) as customer, c.[Телефон] as phone,
-      s.[Название] as shop, s.[Адрес] as address, s.[Телефон] as contact,
-      p.[Наименование_причины] as reason, m.[Наименование] as payment
-    from dbo.[ЗАЯВКА_НА_РЕМОНТ] r
-    join dbo.[V_ТРАНСПОРТНЫЕ_СРЕДСТВА] v on v.[Гос_номер] = r.[FK_Гос_номер]
-    join dbo.[V_КЛИЕНТЫ] c on c.[ID_клиента] = r.[FK_ID_клиента]
-    join dbo.[ОРГАНИЗАЦИЯ_СТО] s on s.[ID_организации] = r.[FK_ID_организации]
-    join dbo.[ПРИЧИНА_ОБРАЩЕНИЯ] p on p.[ID_причины] = r.[FK_ID_причины]
-    join dbo.[СПОСОБ_ОПЛАТЫ] m on m.[ID_способа_оплаты] = r.[FK_ID_способа_оплаты]
-    left join dbo.[ЗАКАЗ_НАРЯД] z on z.[ID_заказ_наряда] = r.[FK_ID_заказ_наряда]
-    where @owner is null or r.[FK_ID_клиента] = @owner
-    order by case when r.[Статус] = N'Новая' then 0 else 1 end, r.[ID_заявки] desc;
-  `);
+  const result = await pool.request().input('actor', req.user.id).execute('api.ЗАЯВКИ');
   res.json({ items: result.recordset });
 });
 
@@ -36,11 +18,7 @@ requests.post('/:id/reject', allow('intake'), async (req, res) => {
     const result = await pool.request()
       .input('id', sql.Int, number(req.params.id))
       .input('note', sql.NVarChar(500), field(req.body?.note, 500))
-      .query(`
-        update dbo.[ЗАЯВКА_НА_РЕМОНТ] set [Статус] = N'Отклонена', [Причина_отказа] = @note
-        output inserted.[ID_заявки] as id
-        where [ID_заявки] = @id and [Статус] = N'Новая';
-      `);
+      .input('actor', req.user.id).execute('api.ОТКЛОНИТЬ_ЗАЯВКУ');
     if (!result.recordset.length) return res.status(409).json({ error: 'Заявка уже обработана или не найдена.' });
     res.sendStatus(204);
 });
@@ -50,13 +28,13 @@ requests.post('/:id/accept', allow('intake'), async (req, res) => {
   const pool = await getDatabasePool();
   const result = await pool.request()
     .input('Заявка', sql.Int, number(req.params.id))
-    .input('Принимающий', sql.Int, req.user.id)
+    .input('actor', sql.Int, req.user.id)
     .input('Вид_ремонта', sql.Int, number(data.repair))
     .input('Пробег', sql.Int, number(data.mileage))
     .input('Плановая_дата_закрытия', sql.Date, date(data.planned))
     .input('Срок_оплаты', sql.Date, date(data.due))
     .output('ID_заказа', sql.Int)
-    .execute('dbo.P_ПРИНЯТЬ_ЗАЯВКУ');
+    .execute('api.ПРИНЯТЬ_ЗАЯВКУ');
   res.status(201).json({ id: result.output.ID_заказа });
 });
 

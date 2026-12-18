@@ -7,7 +7,7 @@ let shutdownStarted = false;
 
 async function startServer() {
   const pool = await getDatabasePool();
-  const deactivate = () => pool.request().execute('dbo.P_ДЕАКТИВИРОВАТЬ_КЛИЕНТОВ');
+  const deactivate = () => pool.request().execute('api.ПРОВЕРКА_АКТИВНОСТИ');
   await deactivate();
   setInterval(() => deactivate().catch(error => console.error('Проверка активности', error.code)),
     24 * 60 * 60 * 1000).unref();

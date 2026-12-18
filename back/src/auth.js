@@ -3,23 +3,6 @@ import { passwordHash } from './services/password.js';
 import { Router } from 'express';
 import { getDatabasePool } from './config/database.js';
 
-const permissions = new Map([
-  ['Приёмщик заказов', ['orders', 'clients', 'vehicles', 'requests', 'intake', 'work', 'works', 'editOrder', 'cancel', 'reports']],
-  ['Механик', ['orders', 'complete', 'stock', 'part']],
-  ['Бухгалтер', ['orders', 'payments', 'finalize', 'pay', 'finish', 'close', 'reports']],
-  ['Начальник СТО', ['orders', 'reports']],
-  ['Заказчик', ['orders']],
-  ['Кладовщик', ['orders', 'stock', 'movements', 'inventory', 'part', 'reports']],
-  ['Администратор системы', ['accounts', 'orders']],
-]);
-
-const reportsByRole = new Map([
-  ['Приёмщик заказов', ['inactive', 'reasons']],
-  ['Бухгалтер', ['revenue', 'overdue']],
-  ['Кладовщик', ['shortage']],
-  ['Начальник СТО', ['*']],
-]);
-
 const sessions = new Map();
 const ttl = 8 * 60 * 60 * 1000;
 const cookie = 'sto_session';
@@ -73,9 +56,7 @@ auth.post('/login', async (req, res) => {
   }
   failures.set(req.ip, { count: (attempt?.expires > Date.now() ? attempt.count : 0) + 1, expires: Date.now() + 60000 });
   const pool = await getDatabasePool();
-  const { recordset: [row] } = await pool.request().input('login', login.trim()).query(`
-    select [ID_пользователя] as id, [Пароль_хэш] as digest from dbo.[ПОЛЬЗОВАТЕЛЬ]
-    where [Логин] = @login and [Статус_учётной_записи] = N'Активна'`);
+  const { recordset: [row] } = await pool.request().input('login', login.trim()).execute('api.ВХОД');
   const salt = row?.digest.split('$')[4];
   const candidate = await passwordHash(password, salt);
   if (!salt || Buffer.byteLength(row.digest) !== Buffer.byteLength(candidate)
@@ -95,14 +76,9 @@ auth.use(async (req, res, next) => {
   const session = sessions.get(token);
   if (session?.expires > Date.now()) {
     const pool = await getDatabasePool();
-    const { recordset: [user] } = await pool.request().input('id', session.id).query(`
-      select p.[ID_пользователя] as id, p.[Имя] as name, k.[Наименование] as role, c.[ID_клиента] as clientId
-      from dbo.[ПОЛЬЗОВАТЕЛЬ] p
-      join dbo.[КАТЕГОРИЯ_ПОЛЬЗОВАТЕЛЯ] k on p.[FK_ID_категории] = k.[ID_категории]
-      left join dbo.[КЛИЕНТ] c on p.[ID_пользователя] = c.[FK_ID_пользователя]
-      where p.[ID_пользователя] = @id and p.[Статус_учётной_записи] = N'Активна'`);
-    if (user && permissions.has(user.role) && ((user.role === 'Заказчик') === Boolean(user.clientId))) {
-      req.user = { ...user, rights: permissions.get(user.role), reports: reportsByRole.get(user.role) ?? [] };
+    const { recordset: [user] } = await pool.request().input('id', session.id).execute('api.ПРОФИЛЬ');
+    if (user) {
+      req.user = { ...user, rights: user.rights.split(','), reports: user.reports.split(',').filter(Boolean) };
       return next();
     }
   }

@@ -29,7 +29,7 @@ function parseDate(value) {
   return date;
 }
 
-export async function readReport(name, query, role) {
+export async function readReport(name, query, actor) {
   if (!Object.hasOwn(reports, name)) {
     throw Object.assign(new Error('Отчёт не найден.'), { statusCode: 404 });
   }
@@ -59,5 +59,5 @@ export async function readReport(name, query, role) {
     if (!['Выручка', 'Частота'].includes(params.sort)) invalid('Неизвестный вид сортировки.');
   }
 
-  return executeReport(procedure, params, role);
+  return executeReport(procedure, params, actor);
 }

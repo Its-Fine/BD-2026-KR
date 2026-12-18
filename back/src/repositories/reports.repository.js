@@ -1,7 +1,7 @@
 import sql from 'mssql';
 import { getDatabasePool } from '../config/database.js';
 
-export async function executeReport(procedure, params, role) {
+export async function executeReport(procedure, params, actor) {
   const pool = await getDatabasePool();
   const request = pool.request();
   if (params.year) request.input('Год', sql.Int, params.year);
@@ -12,12 +12,6 @@ export async function executeReport(procedure, params, role) {
   if (params.sort) request.input('Сортировка', sql.NVarChar(20), params.sort);
 
   if (params.threshold) request.input(params.threshold, sql.Int, params.minimum);
-  // Имена процедур и параметров берутся только из локального списка отчётов.
-  const args = Object.keys(request.parameters).map(key => '@' + key).join(', ');
-  request.input('principal', sql.NVarChar(128), 'sto_' + role);
-  const result = await request.query(`
-    execute as user = @principal;
-    exec dbo.[${procedure}] ${args};
-    revert;`);
+  const result = await request.input('actor', actor).execute('api.' + procedure);
   return result.recordset;
 }

@@ -11,18 +11,8 @@ actions.get('/options/:kind', async (req, res) => {
     return res.status(403).json({ error: 'Нет доступа.' });
   }
   const pool = await getDatabasePool();
-  const result = await pool.request().query(kind === 'work' ? `
-    select [Артикул] as id, [Наименование_работы] as label from dbo.[V_АКТУАЛЬНЫЕ_ЦЕНЫ_РАБОТ] order by label;
-    select [ID_акции] as id, [Название] as label from dbo.[АКЦИЯ_НА_РАБОТЫ] where [Активна] = 1;
-    select p.[ID_пользователя] as id, concat_ws(N' ', p.[Фамилия], p.[Имя], p.[Отчество]) as label
-    from dbo.[ПОЛЬЗОВАТЕЛЬ] p join dbo.[КАТЕГОРИЯ_ПОЛЬЗОВАТЕЛЯ] k on p.[FK_ID_категории] = k.[ID_категории]
-    where k.[Наименование] = N'Механик' and p.[Статус_учётной_записи] = N'Активна';
-    select [ID_надбавки] as id, [Наименование] as label from dbo.[НАДБАВКА];
-  ` : `
-    select [Артикул] as id, concat([Наименование], N' · остаток ', [Количество_в_наличии]) as label
-    from dbo.[V_СКЛАД] order by label;
-    select [ID_акции] as id, [Название] as label from dbo.[АКЦИЯ_НА_ЗАПЧАСТИ] where [Активна] = 1;
-  `);
+  const result = await pool.request().input('actor', req.user.id)
+    .execute(kind === 'work' ? 'api.ВЫБОР_РАБОТ' : 'api.ВЫБОР_ДЕТАЛЕЙ');
   const [items, discounts, mechanics, extras] = result.recordsets;
   res.json({ items, discounts, mechanics, extras });
 });
@@ -42,11 +32,7 @@ actions.post('/:id/edit', allow('editOrder'), async (req, res) => {
   try {
     const result = await pool.request().input('id', sql.Int, numeric(req.params.id))
       .input('reason', sql.Int, numeric(data.reason)).input('repair', sql.Int, numeric(data.repair))
-      .input('method', sql.Int, numeric(data.payment)).query(`
-        update dbo.[ЗАКАЗ_НАРЯД] set [FK_ID_причины] = @reason,
-          [FK_ID_вида_ремонта] = @repair, [FK_ID_способа_оплаты] = @method
-        where [ID_заказ_наряда] = @id and [Статус] = N'Открыт';
-        select @@rowcount as changed;`);
+      .input('method', sql.Int, numeric(data.payment)).input('actor', req.user.id).execute('api.ИЗМЕНИТЬ_НАРЯД');
     if (!result.recordset[0].changed) return res.status(409).json({ error: 'Заказ недоступен для изменения.' });
     res.sendStatus(204);
   } catch (error) {
@@ -77,28 +63,20 @@ for (const [action, procedure] of Object.entries(procedures)) {
     }
     if (action === 'complete') {
       request.input('Строка', sql.Int, numeric(data.line));
-      request.input('Исполнитель', sql.Int, req.user.id);
       request.input('Часы', sql.Decimal(8, 2), numeric(data.hours, true));
     }
     if (action === 'part') {
-      if (req.user.role === 'Механик') {
-        const { recordset } = await pool.request().input('order', sql.Int, Number(req.params.id))
-          .input('user', sql.Int, req.user.id).query(`
-            select top (1) 1 as assigned from dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ]
-            where [FK_ID_заказ_наряда] = @order and [FK_ID_пользователя_исполнителя] = @user`);
-        if (!recordset.length) return res.status(403).json({ error: 'Заказ не назначен.' });
-      }
       request.input('Количество', sql.Int, numeric(data.quantity));
-      request.input('Пользователь', sql.Int, req.user.id);
       if (!['СТО', 'Клиент', 'Поставщик'].includes(data.source)) return res.status(400).json({ error: 'Выберите источник.' });
       request.input('Источник', sql.NVarChar(50), data.source);
     }
     if (action === 'finalize') request.input('Ставка_НДС', sql.Decimal(5, 2), numeric(data.vat, true));
     if (action === 'pay') request.input('Сумма', sql.Decimal(12, 2), numeric(data.amount, true));
     try {
-      await request.execute('dbo.' + procedure);
+      await request.input('actor', req.user.id).execute('api.' + procedure);
       res.sendStatus(204);
     } catch (error) {
+      if (error.number === 53300) throw error;
       if (error.number >= 50000 && error.number < 60000) return res.status(400).json({ error: error.message });
       if ([547, 8115].includes(error.number)) return res.status(400).json({ error: 'Проверьте значения полей.' });
       throw error;

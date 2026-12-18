@@ -16,11 +16,12 @@ Install dependencies and run the development server:
 
 ```powershell
 cd .\back
-npm install
+npm ci
+npm run provision
 npm run dev
 ```
 
-The backend reads `DB_PASSWORD` from the project root `.env`. Other settings have local defaults and can be overridden in `back/.env`; see `.env.example`.
+Рабочий API подключается только как sto_bridge с паролем STO_API_PASSWORD из back/.env.api или окружения контейнера. Он вызывает процедуры схемы api через mssql. Во время настройки и тестов используется отдельное административное подключение из корневого .env и локального back/.env. Скрипты настройки в образ сайта не попадают. Подробнее в [описании доступа](../COURSEWORK.md).
 
 ## Health endpoints
 
@@ -53,7 +54,7 @@ The second endpoint confirms that the API can connect to `BD-2026-KR`.
 | Кладовщик | Просмотр заказов, номенклатура, складские операции, выдача деталей и отчёт по дефициту |
 | Администратор системы | Создание, назначение ролей и блокировка учётных записей, просмотр нарядов |
 
-Права приложения заданы в `src/auth.js`. Роль и статус сервер получает из БД при каждом запросе.
+Права приложения заданы в `database/13_api.sql`. Модуль `src/auth.js` читает их из профиля. Роль и статус сервер получает из БД при каждом запросе.
 Запросы к `/api/orders/:id/work`, `/part`, `/finalize`, `/finish`, `/cancel`, `/pay`, `/close`
 (POST с тем же префиксом) вызывают процедуры из `database/05_procedures.sql`.
 Успешный ответ имеет статус 204.
