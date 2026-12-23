@@ -42,7 +42,7 @@ export function DataTable({ items, onOrder }) {
 
 const size = 10
 
-export function Registry({ items, orders, onOrder }) {
+export function Registry({ items, orders, onOrder, technical }) {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(0)
@@ -67,7 +67,7 @@ export function Registry({ items, orders, onOrder }) {
   return (
     <>
       <div className="toolbar">
-        <input type="search" aria-label="Поиск" placeholder={orders ? 'Заказ, клиент или автомобиль' : 'Поиск по таблице'}
+        <input type="search" aria-label="Поиск" placeholder={orders && technical ? 'Заказ, автомобиль или вид ремонта' : orders ? 'Заказ, клиент или автомобиль' : 'Поиск по таблице'}
           value={search} onChange={event => { setSearch(event.target.value); setPage(0) }} />
         {orders && <select aria-label="Статус заказа" value={status}
           onChange={event => { setStatus(event.target.value); setPage(0) }}>
@@ -77,7 +77,7 @@ export function Registry({ items, orders, onOrder }) {
         </select>}
       </div>
       {!rows.length ? <p className="notice">{items.length ? 'Ничего не найдено.' : 'Записей пока нет.'}</p>
-        : orders ? <Orders rows={rows} onOrder={onOrder} /> : <DataTable items={rows} onOrder={onOrder} />}
+        : orders ? <Orders technical={technical} rows={rows} onOrder={onOrder} /> : <DataTable items={rows} onOrder={onOrder} />}
       <div className="pagination">
         <span>{matches.length ? `${start + 1}–${start + rows.length} из ${matches.length}` : '0 записей'}</span>
         {last > 0 && <>

@@ -20,5 +20,7 @@ export async function findOrderById(id, user) {
   const [orders, works, parts, payments] = result.recordsets;
   if (!orders?.length) return null;
 
-  return { ...orders[0], works, parts, payment: payments[0] ?? null };
+  const order = { ...orders[0], works, parts };
+  if (payments) order.payment = payments[0] ?? null;
+  return order;
 }

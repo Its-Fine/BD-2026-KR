@@ -18,9 +18,8 @@ function EditFields({ order }) {
     <Choice key={name} name={name} label={label} items={items} initial={items.find(i => i.label === value)?.id} />)
 }
 
-function LineFields({ action }) {
+function LineFields({ action, warehouse }) {
   const { data, error } = useData('orders/options/' + action, 0)
-  const [source, setSource] = useState('СТО')
   if (!data) return <p role="status">{error ?? 'Загрузка…'}</p>
   const work = action === 'work'
   return <>
@@ -30,12 +29,13 @@ function LineFields({ action }) {
       <label>Нормо-часы<input type="number" step="0.01" min="0.01" max="999999.99" required name="hours" /></label>
       <Choice label="Надбавка" name="extra" items={data.extras} optional />
     </> : <>
-      <label>Источник<select name="source" onChange={event => setSource(event.target.value)}>
-        <option>СТО</option><option>Клиент</option><option>Поставщик</option>
-      </select></label>
+      {warehouse ? <input type="hidden" name="source" value="СТО" /> :
+        <label>Источник<select name="source">
+          <option>СТО</option><option>Клиент</option><option>Поставщик</option>
+        </select></label>}
       <label>Количество<input name="quantity" required type="number" min="1" defaultValue="1" /></label>
     </>}
-    {source !== 'Клиент' && <Choice label="Акция" name="discount" items={data.discounts} optional />}
+    {work && <Choice label="Акция" name="discount" items={data.discounts} optional />}
   </>
 }
 
@@ -50,8 +50,13 @@ export function Actions({ order, user, onChanged }) {
   const [action, setAction] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const warehouse = user.role === 'Кладовщик'
+  const label = key => warehouse && key === 'part' ? 'Выдать со склада' : labels[key]
   const available = []
-  if (order.status === 'Открыт') available.push('editOrder', 'work', 'part', 'finalize')
+  if (order.status === 'Открыт') {
+    available.push('editOrder', 'work', 'part')
+    if (order.works.length || order.parts.length) available.push('finalize')
+  }
   if (['В работе', 'Выполнен'].includes(order.status) && order.payment?.status !== 'Оплачено') available.push('pay')
   if (order.status === 'Открыт' && !order.parts.length && !order.works.some(w => w.actualHours)) available.push('cancel')
   if (order.status === 'В работе' && order.works.every(w => w.actualHours)) available.push('finish')
@@ -81,8 +86,8 @@ export function Actions({ order, user, onChanged }) {
   }
 
   return action ? <form className="intake order-action" onSubmit={submit}>
-    <strong className="wide">{labels[action]}</strong>
-    {['work', 'part'].includes(action) && <LineFields action={action} />}
+    <strong className="wide">{label(action)}</strong>
+    {['work', 'part'].includes(action) && <LineFields action={action} warehouse={warehouse} />}
     {action === 'editOrder' && <EditFields order={order} />}
     {action === 'complete' && <>
       <Choice label="Назначенная работа" name="line" items={order.works.map(w => ({
@@ -102,5 +107,5 @@ export function Actions({ order, user, onChanged }) {
     <button className="secondary" type="button" disabled={busy} onClick={() => { setError(''); setAction('') }}>Отмена</button>
     <button className="primary" disabled={busy}>{busy ? 'Сохранение…' : 'Подтвердить'}</button>
   </form> : <div className="order-buttons">{allowed.map(key =>
-    <button key={key} className="secondary" onClick={() => setAction(key)}>{labels[key]}</button>)}</div>
+    <button key={key} className="secondary" onClick={() => setAction(key)}>{label(key)}</button>)}</div>
 }

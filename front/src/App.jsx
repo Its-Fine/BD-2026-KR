@@ -1,6 +1,5 @@
 import { Supplies } from './Supplies'
 import { Accounts, Inventory } from './Management'
-import { Requests } from './Requests'
 import { Session } from './Session'
 import { useEffect, useState } from 'react'
 import { useData } from './api'
@@ -13,7 +12,6 @@ import './App.css'
 const sections = [
   { id: 'overview', icon: 'overview', title: 'Обзор' },
   { id: 'accounts', icon: 'user', title: 'Учётные записи' },
-  { id: 'requests', icon: 'requests', title: 'Заявки' },
   { id: 'orders', icon: 'orders', title: 'Заказ-наряды' },
   { id: 'clients', icon: 'clients', title: 'Клиенты' },
   { id: 'vehicles', icon: 'car', title: 'Автомобили' },
@@ -24,7 +22,6 @@ const sections = [
 ]
 
 const icons = {
-  requests: <path d="M3 5h18v15H3zM7 3v4m10-4v4M3 10h18M8 15h8m-4-3v6" />,
   works: <path d="M14 4a6 6 0 0 0-3 7l-8 8a2 2 0 0 0 3 3l8-8a6 6 0 0 0 7-8l-4 4-3-3 4-4a6 6 0 0 0-4 1Z"/>,
   reports: <path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/>,
   overview: <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z" />,
@@ -72,8 +69,8 @@ function Page({ section, revision, onOrder, user }) {
       </div>}
       {loading && <p role="status">Загружаем данные…</p>}
       {error && <p role="alert">{error}</p>}
-      {data && (overview ? <Overview items={data.items} onOrder={onOrder} />
-        : <Registry key={path + saved} items={data.items} orders={path === 'orders'} onOrder={onOrder} />)}
+      {data && (overview ? <Overview technical={user.role === 'Механик'} items={data.items} onOrder={onOrder} />
+        : <Registry technical={user.role === 'Механик'} key={path + saved} items={data.items} orders={path === 'orders'} onOrder={onOrder} />)}
     </section>
   )
 }
@@ -133,7 +130,6 @@ function Workspace({ user, logout }) {
           </button>
         </header>
         {section.id === 'accounts' ? <Accounts user={user} revision={revision} />
-          : section.id === 'requests' ? <Requests revision={revision} onOrder={setOrderId} />
           : section.id === 'reports' ? <Reports allowed={user.reports} revision={revision} onOrder={setOrderId} />
           : <Page user={user} key={section.id} section={section} revision={revision} onOrder={setOrderId} />}
       </main>

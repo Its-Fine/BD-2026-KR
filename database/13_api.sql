@@ -9,7 +9,7 @@ select p.[ID_пользователя] as id, p.[Имя] as name, p.[Катег�
     c.[ID_клиента] as clientId, r.rights, r.reports
 from dbo.[V_ПОЛЬЗОВАТЕЛИ] p
 join (values
-    (N'Приёмщик заказов', 'orders,clients,vehicles,requests,intake,work,works,editOrder,cancel,reports', 'inactive,reasons'),
+    (N'Приёмщик заказов', 'orders,clients,vehicles,intake,work,works,editOrder,cancel,reports', 'inactive,reasons'),
     (N'Механик', 'orders,complete,stock,part', ''),
     (N'Бухгалтер', 'orders,payments,finalize,pay,finish,close,reports', 'revenue,overdue'),
     (N'Начальник СТО', 'orders,reports', '*'),
@@ -99,6 +99,13 @@ as
 begin
     set nocount on;
     exec dbo.[P_ДОСТУП_API] @actor, N'stock';
+    if exists (select 1 from dbo.[V_ПРОФИЛЬ_API] where id = @actor and role = N'Механик')
+    begin
+        select [Артикул], [Наименование] as [Запчасть], [Количество_в_наличии] as [Остаток],
+            [Единица_измерения] as [Ед.], [Статус_наличия] as [Наличие]
+        from dbo.[V_СКЛАД] order by [Наименование], [Артикул];
+        return;
+    end;
     select s.[Артикул], s.[Наименование] as [Запчасть], s.[Количество_в_наличии] as [Остаток], b.[Минимальный_остаток],
       s.[Единица_измерения] as [Ед.], p.[Цена_без_НДС], s.[Статус_наличия] as [Наличие]
     from dbo.[V_СКЛАД] s
@@ -174,13 +181,13 @@ begin
       select
   [ID_заказ_наряда] as [id],
   convert(char(10), [Дата_оформления], 23) as [createdDate],
-  [Клиент] as [customer],
+  case when @mechanic is null then [Клиент] end as [customer],
   [Гос_номер] as [plateNumber],
   [Марка] as [make],
   [Модель] as [model],
   [Вид_ремонта] as [repairType],
   [Статус] as [status],
-  [Общая_сумма_с_НДС] as [totalWithVat]
+  case when @mechanic is null then [Общая_сумма_с_НДС] end as [totalWithVat]
       from dbo.[V_ЗАКАЗ_НАРЯДЫ] z
       where (@owner is null or [FK_ID_клиента] = @owner)
         and (@mechanic is null or exists (select 1 from dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ] r
@@ -201,8 +208,32 @@ begin
     from dbo.[V_ПРОФИЛЬ_API] where id = @actor;
     if @@rowcount = 0 throw 53300, N'Нет доступа.', 1;
 
-    if @mechanic is not null and not exists (select 1 from dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ]
-      where [FK_ID_заказ_наряда] = @id and [FK_ID_пользователя_исполнителя] = @mechanic) return;
+    -- Для механика возвращаем только технические данные назначенного наряда.
+    if @mechanic is not null
+    begin
+        if not exists (select 1 from dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ]
+            where [FK_ID_заказ_наряда] = @id and [FK_ID_пользователя_исполнителя] = @mechanic) return;
+        select [ID_заказ_наряда] as id, [Статус] as status,
+            convert(char(10), [Дата_оформления], 23) as createdDate,
+            convert(char(10), [Дата_закрытия], 23) as closedDate,
+            [Гос_номер] as plateNumber, [Марка] as make, [Модель] as model,
+            [Пробег_на_дату_приёма] as mileage, [Вид_ремонта] as repairType,
+            [Причина_обращения] as reason, [Мастер_приёмщик] as advisor, [Организация] as organization
+        from dbo.[V_ЗАКАЗ_НАРЯДЫ] where [ID_заказ_наряда] = @id;
+
+        select w.[ID_строки] as lineId, w.[Артикул] as code, w.[Наименование_работы] as name,
+            w.[Исполнитель] as mechanic, w.[Количество_нормо_часов] as hours, f.[Фактические_часы] as actualHours
+        from dbo.[V_РАБОТЫ_В_ЗАКАЗАХ] w
+        join dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ] r on r.[ID_строки] = w.[ID_строки]
+        left join dbo.[ВЫПОЛНЕНИЕ_РАБОТЫ] f on f.[FK_ID_строки] = w.[ID_строки]
+        where r.[FK_ID_заказ_наряда] = @id and r.[FK_ID_пользователя_исполнителя] = @mechanic
+        order by w.[ID_строки];
+
+        select [ID_строки] as lineId, [Артикул] as code, [Запчасть] as name,
+            [Единица_измерения] as unit, [Количество] as quantity, [Источник_детали] as source
+        from dbo.[V_ЗАПЧАСТИ_В_ЗАКАЗАХ] where [FK_ID_заказ_наряда] = @id order by [ID_строки];
+        return;
+    end;
     if @owner is not null and not exists (select 1 from dbo.[V_ЗАКАЗ_НАРЯДЫ]
       where [ID_заказ_наряда] = @id and [FK_ID_клиента] = @owner) return;
     select
@@ -239,9 +270,7 @@ begin
       [Итоговая_сумма_без_НДС] as [totalBeforeVat]
     from dbo.[V_РАБОТЫ_В_ЗАКАЗАХ] w
     left join dbo.[ВЫПОЛНЕНИЕ_РАБОТЫ] f on f.[FK_ID_строки] = w.[ID_строки]
-    where [FK_ID_заказ_наряда] = @id and (@mechanic is null or exists (
-      select 1 from dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ] r where r.[ID_строки] = w.[ID_строки]
-      and r.[FK_ID_пользователя_исполнителя] = @mechanic))
+    where [FK_ID_заказ_наряда] = @id
     order by [ID_строки];
 
     select [ID_строки] as [lineId], [Артикул] as [code],
@@ -466,7 +495,6 @@ begin
     exec dbo.[P_ДОСТУП_API] @actor, N'part';
     select [Артикул] as id, concat([Наименование], N' · остаток ', [Количество_в_наличии]) as label
     from dbo.[V_СКЛАД] order by label;
-    select [ID_акции] as id, [Название] as label from dbo.[АКЦИЯ_НА_ЗАПЧАСТИ] where [Активна] = 1;
 end;
 go
 
@@ -529,6 +557,13 @@ as
 begin
     set nocount on;
     exec dbo.[P_ДОСТУП_API] @actor, N'part';
+    if @Акция is not null throw 53300, N'Назначение скидки недоступно.', 1;
+    if exists (select 1 from dbo.[V_ПРОФИЛЬ_API] where id = @actor and role = N'Кладовщик')
+    begin
+        if @Источник is null or @Источник <> N'СТО' throw 53300, N'Доступна только выдача со склада.', 1;
+        exec dbo.[P_ВЫДАЧА_СО_СКЛАДА] @Заказ, @Артикул, @Количество, @actor;
+        return;
+    end;
     if exists (select 1 from dbo.[V_ПРОФИЛЬ_API] where id = @actor and role = N'Механик')
         and not exists (select 1 from dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ]
             where [FK_ID_заказ_наряда] = @Заказ and [FK_ID_пользователя_исполнителя] = @actor)

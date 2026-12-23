@@ -28,6 +28,7 @@ if @Ошибка = 1 throw 53201, N'Ошибка доступа механика
 
 execute as user = N'sto_Приёмщик заказов';
 set @Ошибка = case when has_perms_by_name(N'dbo.P_СОЗДАТЬ_ЗАКАЗ_НАРЯД','OBJECT','EXECUTE') = 1
+    and isnull(has_perms_by_name(N'dbo.P_ПРИНЯТЬ_ЗАЯВКУ','OBJECT','EXECUTE'),0) = 0
     and isnull(has_perms_by_name(N'dbo.P_ЗАКРЫТЬ_ЗАКАЗ','OBJECT','EXECUTE'),0) = 0 then 0 else 1 end;
 revert;
 if @Ошибка = 1 throw 53202, N'Ошибка прав для роли «Приёмщик заказов».', 1;
@@ -39,7 +40,9 @@ revert;
 if @Ошибка = 1 throw 53203, N'Ошибка прав для роли «Бухгалтер».', 1;
 
 execute as user = N'sto_Кладовщик';
-set @Ошибка = case when has_perms_by_name(N'dbo.ЗАЯВКА_ПОСТАВЩИКУ','OBJECT','DELETE') = 1
+set @Ошибка = case when has_perms_by_name(N'dbo.P_ВЫДАЧА_СО_СКЛАДА','OBJECT','EXECUTE') = 1
+    and isnull(has_perms_by_name(N'dbo.P_ДОБАВИТЬ_ЗАПЧАСТЬ','OBJECT','EXECUTE'),0) = 0
+    and has_perms_by_name(N'dbo.ЗАЯВКА_ПОСТАВЩИКУ','OBJECT','DELETE') = 1
     and isnull(has_perms_by_name(N'dbo.P_ОПЛАТИТЬ_ЗАКАЗ','OBJECT','EXECUTE'),0) = 0 then 0 else 1 end;
 revert;
 if @Ошибка = 1 throw 53204, N'Ошибка прав для роли «Кладовщик».', 1;

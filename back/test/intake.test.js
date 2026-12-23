@@ -102,6 +102,11 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     const path = 'orders/' + orderId;
     await post(url, path + '/edit', order, 204);
     const intake = fetch;
+    assert.equal((await intake(url + 'requests')).status, 403);
+    await post(url, 'requests/1/accept', {}, 403);
+    fetch = await staffFetch('Бухгалтер');
+    await post(url, path + '/finalize', { vat: 20 }, 400);
+    fetch = intake;
     const login = await globalThis.fetch(url + 'login', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(client),
     });
@@ -159,6 +164,13 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     await post(url, 'inventory', { action: 'decrease', code, quantity: 1 }, 204);
     await post(url, 'inventory', { action: 'minimum', code, minimum: 2 }, 204);
     assert.equal((await fetch(url + 'reports/overdue')).status, 403);
+    const issue = { code, quantity: 1, source: 'СТО' };
+    await post(url, path + '/part', { ...issue, source: 'Поставщик' }, 403);
+    await post(url, path + '/part', { ...issue, source: 'Клиент' }, 403);
+    await post(url, path + '/part', { ...issue, discount: 1 }, 403);
+    await post(url, path + '/part', issue, 204);
+    const stock = (await (await fetch(url + 'stock')).json()).items;
+    assert.equal(stock.find(row => row.Артикул === code).Остаток, 3);
     const mechanic = await staffFetch('Механик');
     const mechanicId = (await (await mechanic(url + 'me')).json()).id;
     fetch = mechanic;
@@ -171,6 +183,7 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     await post(url, path + '/work', { code: work.items[0].id, mechanic: mechanicId, hours: 2 }, 204);
     fetch = mechanic;
     const line = (await (await fetch(url + path)).json()).works[0].lineId;
+    await post(url, path + '/part', { ...issue, discount: 1 }, 403);
     await post(url, path + '/complete', { line: line + 1, hours: 1 }, 400);
 
     await post(url, path + '/part', { code, source: 'СТО', quantity: 1 }, 204);
@@ -179,7 +192,7 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     const fixed = await (await fetch(url + path)).json();
     assert.equal(fixed.status, 'В работе');
     assert.equal(fixed.works.length, 1);
-    assert.equal(fixed.parts.length, 1);
+    assert.equal(fixed.parts.length, 2);
     await post(url, path + '/finish', {}, 400);
     fetch = mechanic;
     await post(url, path + '/complete', { line, hours: 1.5 }, 204);
@@ -197,6 +210,14 @@ if (process.env.TEST_INTAKE === '1') test('Семь ролей, права кл�
     await post(url, path + '/pay', { amount: fixed.totalWithVat }, 204);
     await post(url, path + '/pay', { amount: fixed.totalWithVat }, 400);
     await post(url, path + '/close', {}, 204);
+    const technical = await (await mechanic(url + path)).json();
+    assert.equal(technical.works[0].actualHours, 1.5);
+    assert.equal(technical.parts.length, 2);
+    assert.doesNotMatch(JSON.stringify(technical), /payment|vat|total|price|rate|discount|surcharge|paidAt/i);
+    const journal = (await (await mechanic(url + 'orders')).json()).items;
+    assert.ok(journal.length && journal.every(row => row.totalWithVat == null));
+    const inventory = (await (await mechanic(url + 'stock')).json()).items;
+    assert.ok(inventory.length && inventory.every(row => !('Цена_без_НДС' in row)));
     const done = await (await fetch(url + path)).json();
     assert.equal(done.payment.status, 'Оплачено');
     assert.equal(done.status, 'Закрыт');

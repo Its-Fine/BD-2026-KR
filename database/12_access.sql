@@ -17,7 +17,8 @@ select r.* from dbo.[V_ЗАПЧАСТИ_В_ЗАКАЗАХ] r join dbo.[V_МОИ_
 on z.[ID_заказ_наряда] = r.[FK_ID_заказ_наряда];
 go
 create or alter view dbo.[V_МОИ_РАБОТЫ] as
-select r.*, f.[Фактические_часы] from dbo.[V_РАБОТЫ_В_ЗАКАЗАХ] r
+select r.[ID_строки], r.[FK_ID_заказ_наряда], r.[Артикул], r.[Наименование_работы],
+    r.[Исполнитель], r.[Количество_нормо_часов], f.[Фактические_часы] from dbo.[V_РАБОТЫ_В_ЗАКАЗАХ] r
 join dbo.[РАБОТА_В_ЗАКАЗ_НАРЯДЕ] w on w.[ID_строки] = r.[ID_строки]
 join dbo.[V_ПОЛЬЗОВАТЕЛИ] p on p.[ID_пользователя] = w.[FK_ID_пользователя_исполнителя]
 left join dbo.[ВЫПОЛНЕНИЕ_РАБОТЫ] f on f.[FK_ID_строки] = r.[ID_строки]
@@ -53,7 +54,7 @@ grant select on dbo.[V_АКТУАЛЬНЫЕ_ЦЕНЫ_РАБОТ] to [Приём�
 grant execute on dbo.[P_СОЗДАТЬ_ЗАКАЗ_НАРЯД] to [Приёмщик заказов];
 grant execute on dbo.[P_ДОБАВИТЬ_РАБОТУ] to [Приёмщик заказов];
 grant execute on dbo.[P_ОТМЕНИТЬ_ЗАКАЗ] to [Приёмщик заказов];
-grant execute on dbo.[P_ПРИНЯТЬ_ЗАЯВКУ] to [Приёмщик заказов];
+revoke execute on dbo.[P_ПРИНЯТЬ_ЗАЯВКУ] from [Приёмщик заказов];
 grant execute on dbo.[P_ОТЧЁТ_НЕАКТИВНЫЕ_КЛИЕНТЫ] to [Приёмщик заказов];
 grant execute on dbo.[P_ОТЧЁТ_ПРИЧИНЫ_ОБРАЩЕНИЙ] to [Приёмщик заказов];
 if database_principal_id(N'sto_Приёмщик заказов') is null create user [sto_Приёмщик заказов] without login;
@@ -117,7 +118,8 @@ grant select on dbo.[V_АКТУАЛЬНЫЕ_ЦЕНЫ_ЗАПЧАСТЕЙ] to [К�
 grant execute on dbo.[P_ПОСТУПЛЕНИЕ_НА_СКЛАД] to [Кладовщик];
 grant execute on dbo.[P_КОРРЕКТИРОВКА_СКЛАДА] to [Кладовщик];
 grant execute on dbo.[P_ИЗМЕНИТЬ_ЦЕНУ_ЗАПЧАСТИ] to [Кладовщик];
-grant execute on dbo.[P_ДОБАВИТЬ_ЗАПЧАСТЬ] to [Кладовщик];
+revoke execute on dbo.[P_ДОБАВИТЬ_ЗАПЧАСТЬ] from [Кладовщик];
+grant execute on dbo.[P_ВЫДАЧА_СО_СКЛАДА] to [Кладовщик];
 grant execute on dbo.[P_ОТЧЁТ_МИНИМАЛЬНЫЕ_ОСТАТКИ] to [Кладовщик];
 if database_principal_id(N'sto_Кладовщик') is null create user [sto_Кладовщик] without login;
 if is_rolemember(N'Кладовщик', N'sto_Кладовщик') = 0 alter role [Кладовщик] add member [sto_Кладовщик];
